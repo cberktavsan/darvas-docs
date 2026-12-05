@@ -1,0 +1,45 @@
+---
+title: "Prediction Market Order Book API"
+sidebarTitle: "Order book"
+description: "Read the live order book of a Polymarket or Kalshi outcome, best price first, with USD notional per level, the spread and depth within 1, 5 and 10 cents."
+keywords: ["Polymarket order book API", "Kalshi order book", "prediction market depth", "event contract liquidity"]
+openapi: "openapi.yaml GET /prediction-markets/orderbook"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns the live book of one outcome of a Polymarket or Kalshi market, best price first, with each level's dollar notional and running total. The answer adds the best bid and ask, the implied probability, the spread in basis points of the $1 payout, and the dollars resting within 1, 5 and 10 cents of the best bid and ask.
+
+Ask for the YES side (default) or the NO side, up to 100 levels a side.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `polymarket` and `kalshi` |
+| Sides | `yes` (default) or `no` |
+| Depth | 1 to 100 levels a side; 20 by default |
+| MCP tool | `get_prediction_market_order_book` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/prediction-markets/orderbook",
+    headers=headers,
+    params={
+        "market_id": "KXRECSSNBER-27",
+        "depth": 20,
+    },
+).json()
+print(answer["question"], answer["best_bid"], answer["best_ask"], answer["spread_bps"])
+print(answer["bid_depth"], answer["ask_depth"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prediction-markets/orderbook?market_id=KXRECSSNBER-27&depth=20"
+```

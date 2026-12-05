@@ -1,0 +1,46 @@
+---
+title: "SEC Form D Private Offerings API"
+sidebarTitle: "Form D offerings"
+description: "Search SEC Form D notices of private offerings: startup rounds, venture and private equity funds, real estate and debt raises, with amounts sold and exemptions."
+keywords: ["Form D API", "private placement data", "startup funding rounds API", "Regulation D offerings", "venture fund raises"]
+openapi: "openapi.yaml GET /filings/form-d"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists SEC Form D notices of private offerings, newest filing first: startup funding rounds, venture and private equity fund raises, and real estate and debt offerings sold under Regulation D (Rules 504, 506(b) and 506(c)), Section 4(a)(5) or an Investment Company Act exclusion. Every Form D and D/A filed since 2008 is listed.
+
+`details_available` says whether a notice's details have been read: the amounts offered and sold, the exemptions claimed, the industry group and the related persons. Filters on those details match only notices already read.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Every Form D and D/A filed since 2008 |
+| Filters | Issuer name, industry group or sector, state, exemption, amount sold, amendments and filing dates |
+| Pages | Up to 100 notices a page with `next_page_url` |
+| MCP tool | `list_sec_form_d_offerings` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/filings/form-d",
+    headers=headers,
+    params={
+        "industry_group": "technology",
+        "exemption": "506c",
+        "limit": 25,
+    },
+).json()
+for offering in answer["form_d_offerings"]:
+    print(offering["filing_date"], offering["issuer_name"], offering["form_type"], offering["details_available"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/form-d?industry_group=technology&exemption=506c&limit=25"
+```

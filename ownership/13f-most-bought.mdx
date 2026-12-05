@@ -1,0 +1,45 @@
+---
+title: "Most Bought Stocks by 13F Institutions API"
+sidebarTitle: "13F most bought"
+description: "Rank the stocks 13F institutions bought or sold most in a quarter by net dollar flow, value change, share change, new positions and net buyers."
+keywords: ["most bought stocks 13F", "institutional accumulation", "hedge fund buying", "13F top stocks"]
+openapi: "openapi.yaml GET /institutional-ownership/top-bought"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint ranks common stocks by net institutional accumulation, or with `direction=sold` by distribution, in one quarter of 13F reports. Each stock carries its holders now and a quarter ago, buyers and sellers, new, added, reduced and sold-out positions, the price-adjusted net dollar flow and its institutional ownership.
+
+Rank by net flow, net value change, net share change, new positions or net buyers.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Common equity in every Form 13F report of the quarter |
+| Direction | `bought` (default) or `sold` |
+| Results | Up to 100 stocks |
+| MCP tool | `list_institutional_top_bought` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/institutional-ownership/top-bought",
+    headers=headers,
+    params={
+        "direction": "bought",
+        "min_holders": 50,
+    },
+).json()
+for stock in answer["stocks"]:
+    print(stock["rank"], stock["ticker"], stock["net_buyers_count"], stock["new_positions_count"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/institutional-ownership/top-bought?direction=bought&min_holders=50"
+```

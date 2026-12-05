@@ -1,0 +1,46 @@
+---
+title: "Insider Trading Screener API: Form 4 Buys"
+sidebarTitle: "Insider screener"
+description: "Screen Form 4 and 5 insider trades of every company by type, dollar value, role, 10b5-1 plan, sector and date, with holding change and filing delay."
+keywords: ["insider trading screener", "Form 4 screener API", "CEO insider buys", "insider purchases API"]
+openapi: "openapi.yaml GET /insider-trades/screener"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint screens SEC Form 4 and Form 5 insider transactions across every company, or one company by ticker or CIK. Filter by transaction type (buy, sell, option exercise, award and others, or the SEC codes P, S, M, A), by dollar value, by role (CEO, CFO, officer, director, 10% owner), by Rule 10b5-1 plan, by sector and by filing date. Each trade carries `holding_change_pct` and `filing_delay_days`.
+
+Market-wide screens default to the trailing 30 days. Sort by filing date, transaction date, value, shares, holding change or filing delay.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Every Form 4 and Form 5 filed with SEC since 2006 |
+| Roles | `ceo`, `cfo`, `officer`, `director` and `ten_percent_owner` |
+| Pages | Up to 100 trades a page with `next_page_url` |
+| MCP tool | `screen_insider_trades` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/insider-trades/screener",
+    headers=headers,
+    params={
+        "transaction_type": "buy",
+        "role": "ceo",
+        "min_value_usd": 1000000,
+    },
+).json()
+for trade in answer["insider_trades"]:
+    print(trade["ticker"], trade["owner_name"], trade["form_type"], trade["accession_number"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/insider-trades/screener?transaction_type=buy&role=ceo&min_value_usd=1000000"
+```

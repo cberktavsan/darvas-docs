@@ -1,0 +1,48 @@
+---
+title: "Crypto Volatility Cone & Correlation API"
+sidebarTitle: "Volatility & correlation"
+description: "Get a crypto instrument's realized volatility cone over 7, 30 and 90 days, its correlation and beta to SPY, QQQ, gold and coins, and returns by hour."
+keywords: ["crypto realized volatility API", "volatility cone", "bitcoin correlation SPY", "crypto seasonality", "crypto beta"]
+openapi: "openapi.yaml GET /crypto/analytics"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint analyses one crypto instrument, Binance spot BTC without a ticker. `realized_volatility` gives the 7, 30 and 90-day realized volatility with where each stands in its past year. `correlation` gives the correlation and beta of daily returns against US stocks and funds (SPY, QQQ and GLD by default) and other coins. `seasonality` gives the average return by UTC hour, by weekday and by trading session (Asia, Europe, US, late US).
+
+A stock's session close is paired with the coin's UTC daily close of the same date.
+
+| Coverage | Details |
+| --- | --- |
+| Instruments | Every crypto instrument the candle endpoints serve, on any stored exchange |
+| Benchmarks | Up to 8: US stock and fund tickers, or BTC, ETH, SOL, BNB and XRP |
+| Windows | `correlation_days` 20 to 365 and `seasonality_days` 7 to 365; 90 each by default |
+| MCP tool | `get_crypto_analytics` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/analytics",
+    headers=headers,
+    params={
+        "ticker": "spot:ETHUSDT",
+        "exchange": "binance",
+        "benchmarks": "SPY,GLD,BTC",
+    },
+).json()
+for window in answer["realized_volatility"]["windows"]:
+    print(window["window_days"], window["realized_vol_pct"])
+for benchmark in answer["correlation"]["benchmarks"]:
+    print(benchmark["benchmark"], benchmark["correlation"], benchmark["beta"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/analytics?ticker=spot:ETHUSDT&exchange=binance&benchmarks=SPY,GLD,BTC"
+```

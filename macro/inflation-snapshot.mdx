@@ -1,0 +1,25 @@
+---
+title: "Latest US CPI & PCE Inflation Snapshot API"
+sidebarTitle: "Inflation snapshot"
+description: "Read the latest headline CPI, core CPI, PCE, core PCE and major component readings from official BLS and BEA releases in one JSON snapshot call."
+openapi: "openapi.yaml GET /macro/inflation/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+The latest release of all 14 series in one call, with their changes. Pass `series` for one.
+
+| Coverage | Details |
+| --- | --- |
+| Series | Latest monthly reading for all 14 BLS CPI and BEA PCE series in one call, or one series via `series` |
+| Changes | Includes `change_1m_pct` and `change_12m_pct` alongside index level |
+| History | Monthly time series live at [CPI & PCE Inflation](/macro/cpi-pce-inflation); IDs at [Inflation Series](/macro/inflation-series) |
+| MCP tool | `get_inflation_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/inflation/snapshot"
+```

@@ -1,0 +1,38 @@
+---
+title: "Cloud GPU Rental Prices API: H100, H200, GB200"
+sidebarTitle: "GPU rental prices"
+description: "Track historical hourly cloud rental price benchmarks for NVIDIA H100, H200, GB200, A100 and AMD MI300X GPUs to gauge AI infrastructure demand."
+keywords: ["H100 price", "GPU cloud pricing"]
+openapi: "openapi.yaml GET /macro/gpu-prices"
+hideApiMarker: true
+---
+
+## Overview
+
+One row per day of a GPU model, newest first. Pass `series`: a model id, or a name with one such as `NVIDIA H100`, `H100-SXM` or `AMD MI300X`, and `resolved_from` echoes the name you sent. The models are listed by [GPU Price Series](/macro/gpu-prices-series).
+
+Darvas reads cloud on-demand list prices every hour. The price of a size with several GPUs is divided by its GPU count, and Windows and low priority prices are left out. Each day's value is the median of its newest on-demand reading across sizes and regions, with `stability_band` their standard deviation and `min`, `p25`, `p75` and `max` their spread; `spot` gives the same reading's interruptible offers. The changes compare `value` with the day before, 7 days before and 30 days before.
+
+These are list prices. Reserved capacity and negotiated contracts cost less. Other clouds and marketplaces that rent other people's GPUs are not included yet.
+
+| Coverage | Details |
+| --- | --- |
+| Models | 5 AI accelerator benchmarks: `h100`, `h200`, `gb200`, `a100` and `mi300x` |
+| Series names | `h100`, `NVIDIA H100`, `H100-SXM` and `h100_80gb` all name the H100 |
+| Window & paging | Defaults to the last 90 days without dates; up to 10 days per page with `next_page_url` |
+| Discovery | Supported model IDs live at [GPU Price Series](/macro/gpu-prices-series) |
+| MCP tool | `list_gpu_prices` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1/macro"
+
+h100 = requests.get(f"{base}/gpu-prices", headers=headers, params={"series": "h100"}).json()
+for day in h100["gpu_prices"]:
+    print(day["date"], day["value"], day["change_7d_pct"])
+```

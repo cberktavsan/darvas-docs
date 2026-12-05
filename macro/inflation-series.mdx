@@ -1,0 +1,26 @@
+---
+title: "CPI & PCE Inflation Series IDs Reference API"
+sidebarTitle: "Inflation series"
+description: "List all 14 BLS CPI and BEA PCE inflation series identifiers, seasonal adjustment flags and agency sources supported by the Inflation Data API."
+openapi: "openapi.yaml GET /macro/inflation/series"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+The ids to pass as `series`, and where each comes from, such as `BLS CUSR0000SA0` or `BEA NIPA DPCERG`.
+
+| Coverage | Details |
+| --- | --- |
+| Series | All 14 BLS CPI and BEA PCE series IDs accepted by [CPI & PCE Inflation](/macro/cpi-pce-inflation) |
+| Fields | Series ID, title, units, seasonal adjustment, first available date and BLS or BEA code |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_inflation_series` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/inflation/series"
+```

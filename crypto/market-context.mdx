@@ -1,0 +1,58 @@
+---
+title: "Crypto Market Context API: Price, Flow & Macro"
+sidebarTitle: "Market context"
+description: "Get a single-call crypto trading brief with last price, 1H/4H/24H ranges, hourly bars, cross-venue funding and open interest deltas plus macro events."
+keywords: ["crypto market context API", "AI agent crypto endpoint", "crypto funding and OI brief", "BTC market summary API", "crypto macro calendar API", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/context"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint bundles one crypto instrument's recent price action, perpetual positioning across venues, and nearby high-impact macro releases into a single JSON response. It reads 24 hours of 5-minute candles on a Darvas aggregated pair (by default) or a single exchange, then assembles trailing price windows, hourly OHLCV bars, per-venue funding and open interest changes, and economic calendar releases.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` (default) aggregates candles across constituent exchanges and pulls derivatives positioning from every derivative venue in the pair |
+| Single exchanges | `okx`, `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Price windows | Trailing `last_1h`, `last_4h`, and `last_24h` changes, highs, lows, and timestamps built from 288 five-minute candles |
+| Derivatives venues | Live funding rate and USD open interest with 1h, 4h, and 24h changes on `okx`, `binance`, `bybit`, and `hyperliquid` (perpetual swaps only) |
+| Macro window | High-impact releases from 24 hours before to 48 hours after `observed_at` (up to 15 past and 15 upcoming) |
+| Optional flags | `include_hourly_bars` (`true` default, or `false`) and `include_macro` (`true` default, or `false`) |
+| MCP tool | `get_crypto_market_context` on the [data API MCP server](/mcp-server) |
+
+## Response sections and partial degradation
+
+Each section fails independently so a single slow feed does not block the full market brief.
+
+- **`price` and `windows`.** `price` reports the latest 5-minute candle close (`last`), open timestamp (`time`, `time_milliseconds`), `bar_interval` (`"5m"`), and `last_bar_closed`. `windows` returns `last_1h`, `last_4h`, and `last_24h`, each with `from`, `to`, `bars`, `change_percent`, `high`, `high_time`, `low`, and `low_time`.
+- **`hourly_bars`.** Up to 25 UTC hourly OHLCV bars rolled up from the 5-minute series, oldest first. Pass `include_hourly_bars=false` to return `null` and shrink the payload.
+- **`derivatives`.** Populated when `market_type` is `swap`, and `null` for spot, futures, or options. Contains `total_open_interest_usd` (sum of venues that answered) and a `venues` array with `funding_rate`, `next_funding_rate`, `next_funding_time`, `funding_interval_hours`, `open_interest_usd`, `open_interest_time`, and `open_interest_change_pct_1h`, `_4h`, and `_24h`. On `hyperliquid`, open interest history is not published so the three OI change fields are `null`. On `exchange=darvas`, passing `venues` filters both the candles and the `derivatives.venues` list; sending `venues` with a single exchange returns `400`.
+- **`macro`.** High-impact releases from the economic calendar with `event_name`, `currency`, `country_name`, `importance`, `release_at`, `released`, `actual`, `forecast`, and `previous`. Returns `null` when `include_macro=false` or when the calendar store is unavailable.
+- **Related endpoints.** For deeper structure analysis, see [`/crypto/market-structure`](/crypto/market-structure). For single-venue live mark price and basis, see [`/crypto/derivatives/snapshot`](/crypto/derivatives-snapshot). For the full calendar filter set, see [`/macro/economic-calendar`](/macro/economic-calendar).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+ctx = requests.get(
+    "https://api.darvas.app/v1/crypto/context",
+    headers=headers,
+    params={"ticker": "BTC-USDT-SWAP", "exchange": "darvas"},
+).json()
+
+print("Last:", ctx["price"]["last"], "24h %:", ctx["windows"]["last_24h"]["change_percent"])
+print("Total OI USD:", ctx["derivatives"]["total_open_interest_usd"])
+for v in ctx["derivatives"]["venues"]:
+    print(" ", v["exchange"], "funding:", v["funding_rate"], "OI 24h %:", v["open_interest_change_pct_24h"])
+print("Upcoming high-impact events:", len([r for r in ctx["macro"]["releases"] if not r["released"]]))
+```
+
+```bash
+# Compact ETH perpetual context without hourly bars or macro events, limited to Binance and OKX
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/context?ticker=ETH-USDT-SWAP&exchange=darvas&venues=binance,okx&include_hourly_bars=false&include_macro=false"
+```

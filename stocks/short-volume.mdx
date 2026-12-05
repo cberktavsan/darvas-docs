@@ -1,0 +1,66 @@
+---
+title: "FINRA Daily Short Sale Volume & Ratio API"
+sidebarTitle: "Short volume"
+description: "Access FINRA daily Reg SHO short sale volume, short-exempt volume, total volume and short ratio for US stocks at 0 credits by ticker or date."
+keywords: ["short volume API", "daily short sale volume", "Reg SHO short volume", "short ratio data", "short selling data API", "MCP short volume", "AI agent short selling data"]
+openapi: "openapi.yaml GET /short-volume"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns FINRA's consolidated NMS daily short sale volume file for one trading day: per ticker, the shares sold short, the short-exempt shares, the total volume reported, and their ratio. Ask for one ticker, or rank a whole session by short volume, short ratio or total volume.
+
+| Coverage | Details |
+| --- | --- |
+| Securities | Every symbol in FINRA's consolidated NMS daily file for the session |
+| Session | `date` in `YYYY-MM-DD`; without it, the newest file of the last seven days |
+| Rows | `limit` from 1 to 200, 50 by default |
+| Sort | `short_volume` (default), `short_ratio` or `total_volume`, largest first |
+| Credits | `0` credits per call, served with FINRA source attribution |
+| MCP tool | `list_short_volume` on the [data API MCP server](/mcp-server) |
+
+## Parameters
+
+| Parameter | Description |
+| --- | --- |
+| `ticker` | Keep only this symbol. Without it, the answer ranks every symbol of the session. |
+| `date` | The trading session. A day without a FINRA file, such as a weekend or market holiday, returns `404`. |
+| `min_short_ratio` | Keep rows whose `short_ratio` is at least this value, from `0` to `1`. Rows without a ratio drop out. |
+| `sort` | `short_volume`, `short_ratio` or `total_volume`, each largest first. |
+| `limit` | Rows returned, 1 to 200. |
+
+## Reading the numbers
+
+`short_ratio` is `short_volume` divided by `total_volume`, so `0.7` means 70% of the reported volume was sold short. `markets` lists the FINRA reporting facilities that carried the trades. Top-level fields carry `date` (the trading session), `source` (`FINRA Reg SHO Daily Short Sale Volume`), `credits_charged` (`0`), `attribution` (`Data provided by FINRA; served at zero credit charge.`), `units` and `methodology`. FINRA daily short sale volume calls cost `0` credits.
+
+The file counts trades reported to FINRA's facilities, not every share traded on every exchange, so `total_volume` is usually below a stock's full daily volume in [Historical Stock Prices](/stocks/historical-prices). Daily short sale volume also differs from short interest, the open short position: it includes market makers selling short to fill buy orders, often covered the same day, so a high ratio alone does not show a growing short position. For settlement failures, see [Fails-to-Deliver](/stocks/fails-to-deliver).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/short-volume"
+
+# Symbols with at least 60% short volume in the newest session, busiest first.
+answer = requests.get(
+    url,
+    headers=headers,
+    params={"min_short_ratio": 0.6, "sort": "total_volume", "limit": 20},
+).json()
+print("Session:", answer["date"])
+for row in answer["short_volume"]:
+    print(row["ticker"], f"{row['short_ratio']:.0%}", row["short_volume"], "of", row["total_volume"])
+
+# One ticker on a given day.
+gme = requests.get(url, headers=headers, params={"ticker": "GME", "date": "2026-11-25"}).json()
+print(gme["short_volume"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/short-volume?sort=short_ratio&min_short_ratio=0.5&limit=50"
+```

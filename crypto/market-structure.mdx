@@ -1,0 +1,78 @@
+---
+title: "Crypto Market Structure, FVG & SMC Levels API"
+sidebarTitle: "Market structure"
+description: "Detect swing highs/lows, Break of Structure (BOS), Change of Character (CHoCH), Fair Value Gaps (FVG) and liquidity pools on crypto charts via API."
+keywords: ["crypto market structure API", "Smart Money Concepts API", "order blocks API", "fair value gap API", "zigzag trend regime API", "crypto volume zones", "crypto ratio market structure", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/market-structure"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint runs Darvas market structure engines over the newest candles of a Darvas aggregated pair (by default) or a single exchange instrument. Each requested engine returns its own top-level object (`smc`, `order_blocks`, `fvg_sessions`, `swings`, `volume_zones`, or `monte_carlo`) alongside candle window metadata (`bars`, `from`, `to`, and `price`).
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` (default) reads Darvas aggregated candles across every primary exchange listing the pair, including `ALLUSD` pairs (`BTC-ALLUSD`, `BTC-ALLUSD-SWAP`) |
+| Single exchanges | `okx`, `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Formulas | Inverses, ratios, spreads and arithmetic over listed crypto instruments, typed (`USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT`, `COINBASE:BTCUSD - BINANCE:BTCUSDT`) or canonical (`1 / [okx:BTC-USDT-SWAP]`), on `exchange=formula` |
+| Timeframes | `1m`, `5m`, `15m`, `30m`, `1H` (default), `4H`, `1D` and `1W` |
+| Modules | Comma-separated `smc`, `order_blocks`, `fvg_sessions`, `swings`, `volume_zones` and `monte_carlo`; defaults to `smc,swings` |
+| Lookback window | `lookback` from `50` to `500` newest candles (default `300`) |
+| MCP tool | `get_crypto_market_structure` on the [data API MCP server](/mcp-server) |
+
+## Structure engines
+
+Request only the engines you need with `modules`. Unrequested engine keys are omitted from the response.
+
+| Module | What it returns | Notes and caps |
+| --- | --- | --- |
+| `smc` | `structures` (`BOS` and `CHoCH`), `order_blocks`, `fair_value_gaps`, `equal_levels` (`EQH`, `EQL`), `zones` (`premium`, `equilibrium`, `discount`), `strong_weak_levels`, `swing_points` | Up to 20 newest structures; up to 10 order blocks, fair value gaps, equal levels and swing pivots; default pivot length `50` |
+| `order_blocks` | Active swing `order_blocks` (with `overlapping_blocks`) and broken `breaker_blocks` (with `break_time`) | Sorted nearest to `price` by `distance_pct` (negative below price); default pivot length `5` |
+| `fvg_sessions` | `current_session` UTC range and up to 10 newest session opening `gaps` with `mitigated` and `mitigation_time` | Marks UTC sessions; sending `timeframe` coarser than `1H` returns `400` |
+| `swings` | `deviation_pct`, trend `regime` (`uptrend`, `downtrend`, `range`, `transition`, `indeterminate`), `last_bos`, `last_choch`, and up to 50 newest zigzag `points` (`HH`, `HL`, `LH`, `LL`) | Default `deviation_pct` adapts to `timeframe`: `0.4` (`1m`, `5m`), `0.7` (`15m`, `30m`), `1` (`1H`), `2` (`4H`), `5` (`1D`), `8` (`1W`) |
+| `volume_zones` | Up to 20 high-volume support and resistance `zones` nearest `price`, with `volume_delta`, `broken`, `break_time` and `distance_pct` | Sorted nearest to `price` first |
+| `monte_carlo` | 100 shuffled paths forward over the last 50 candle bodies, with `start_price`, `end_price`, `highest_price`, `lowest_price`, `standard_deviation` and 50-bar `envelope` | Returns `null` if too few candles are available |
+
+## Tuning parameters and related endpoints
+
+- **Pivot and swing overrides.** Pass `swing_length` (`5` to `100`) to override the pivot window for both `smc` and `order_blocks`. Pass `deviation_pct` (`0.1` to `20`) to override the minimum percentage move for `swings`.
+- **Venue filtering.** With `exchange=darvas`, pass comma-separated `venues` (such as `venues=binance,bybit,okx`) to restrict aggregation; sending `venues` with any single exchange returns `400`. Aggregated answers return `constituents` and `venues` (`null` when unfiltered); single-exchange answers omit both.
+- **Formulas.** A formula `ticker` such as `USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT` or `1 / [okx:BTC-USDT-SWAP]` runs every engine over the formula's candles, joined from its legs' candles at the times all of them hold one. The answer carries `exchange` `formula`, `market_type` `synthetic`, the canonical `ticker`, a `display_symbol` and the `legs`. Volume-weighted engines (`volume_zones`) see volume `0` on a multi-leg formula. The [prices page](/crypto/prices#inverse-ratio-and-spread-formulas) explains the syntax and the crypto-only rule.
+- **Related endpoints.** Combine structure levels with precomputed moving averages and momentum at [`/crypto/indicators`](/crypto/technical-indicators), full OHLCV history at [`/crypto/prices`](/crypto/prices), price-level order flow at [`/crypto/footprint`](/crypto/footprint-charts), and single-call positioning context at [`/crypto/context`](/crypto/market-context).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/market-structure",
+    headers=headers,
+    params={
+        "ticker": "BTC-USDT-SWAP",
+        "timeframe": "1H",
+        "modules": "smc,order_blocks,swings,volume_zones",
+        "lookback": 300,
+    },
+).json()
+
+print("Price:", resp["price"], "Regime:", resp["swings"]["regime"])
+print("Latest SMC break:", resp["smc"]["structures"][0] if resp["smc"]["structures"] else None)
+nearest_ob = resp["order_blocks"]["order_blocks"][:2]
+for ob in nearest_ob:
+    print("Order block:", ob["bias"], ob["bottom"], ob["top"], "dist %:", ob["distance_pct"])
+```
+
+```bash
+# Smart Money Concepts and swings of the BTC to NVDA ratio on hourly candles
+curl -H "X-API-KEY: $DARVAS_API_KEY" -G "https://api.darvas.app/v1/crypto/market-structure" \
+  --data-urlencode "ticker=BTCUSDT/NVDAUSDT" \
+  --data-urlencode "modules=smc,swings"
+
+# Run session fair value gaps and Monte Carlo projection on 15-minute aggregated ETH perpetual candles
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/market-structure?ticker=ETH-USDT-SWAP&exchange=darvas&venues=binance,bybit,okx&timeframe=15m&modules=fvg_sessions,monte_carlo&lookback=250"
+```

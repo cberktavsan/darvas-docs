@@ -1,0 +1,46 @@
+---
+title: "Crypto Tick Trades & Tape Executions API"
+sidebarTitle: "Tick trades"
+description: "Query recorded tick-level crypto trade executions with aggressor side, exact price, size and USD notional across supported exchanges with cursors."
+keywords: ["crypto trades API", "tick by tick crypto data", "taker side trades", "crypto time and sales", "MCP crypto data", "OKX", "Binance", "Bybit", "Hyperliquid"]
+openapi: "openapi.yaml GET /crypto/trades"
+hideApiMarker: true
+---
+
+## Overview
+
+Darvas records public trades for every listed OKX, Binance, Bybit and Hyperliquid instrument and keeps 90 days of execution history.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `okx` (default), `binance`, `bybit` and `hyperliquid` |
+| History | 90 days for OKX swaps; since 23 November 2026 for OKX spot, Hyperliquid perpetuals, and Binance and Bybit spot and perpetuals; since September 2026 for the 100 busiest Hyperliquid spot pairs |
+| Window | At most 24 hours per request; defaults to the last hour without `start_time` and `end_time` |
+| Page size | 1,000 trades per page, newest trade first; `limit` counts across pages up to 100,000 (default 1,000) |
+| MCP tool | `list_crypto_trades` on the [data API MCP server](/mcp-server) |
+
+Raw executions belong to individual exchanges, so `exchange=darvas` returns `400`. For cross-exchange aggregated taker flow, query [`/crypto/order-flow`](/crypto/order-flow) or [`/crypto/footprint`](/crypto/footprint-charts) with `exchange=darvas`.
+
+Each trade carries `time`, `time_milliseconds`, `price`, `size` (in base currency, or contracts where the venue counts contracts), `side` (the taker's side, `buy` or `sell`), `trade_id` and `notional_usd`. `notional_usd` uses OKX's contract value for OKX swaps, equals `price * size` for markets quoted in USD, USDT or USDC, and is `null` for other quotes.
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+trades = requests.get(
+    "https://api.darvas.app/v1/crypto/trades",
+    headers=headers,
+    params={
+        "ticker": "BTC-USDT-SWAP",
+        "exchange": "okx",
+        "start_time": "2026-11-25T14:00:00Z",
+        "end_time": "2026-11-25T14:05:00Z",
+        "limit": 5000,
+    },
+).json()
+large = [t for t in trades["trades"] if (t["notional_usd"] or 0) >= 100_000]
+print(len(trades["trades"]), len(large))
+```

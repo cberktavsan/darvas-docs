@@ -1,0 +1,92 @@
+---
+title: "Economic Calendar API: CPI, FOMC & Global Data"
+sidebarTitle: "Economic calendar"
+description: "Query global macroeconomic releases including CPI, NFP, FOMC and GDP with consensus estimates, actuals, revisions, impact levels and pagination."
+keywords: ["economic calendar API", "macro calendar API", "economic events API", "consensus forecast data", "economic surprise data", "forex calendar API", "MCP economic calendar", "AI agent macro events"]
+openapi: "openapi.yaml GET /macro/economic-calendar"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns scheduled and published macroeconomic releases from official calendars worldwide: inflation, jobs, growth, central bank decisions and other indicators, each with its release time, importance, the actual value, the consensus forecast, the previous reading and any revision. Darvas adds the numeric surprise against consensus, so a trading script or an AI agent can ask "which high-impact USD releases come this week?" or "did CPI beat expectations?" in one call.
+
+| Coverage | Details |
+| --- | --- |
+| Countries and currencies | Listed with release counts by [Economic Calendar Countries](/macro/economic-calendar-countries) |
+| Default window | 7 days ago to 14 days ahead, in UTC |
+| Order | Oldest release first, by `release_at` |
+| Page size | `limit` from 1 to 200, 100 by default; `next_page_url` links the next page |
+| MCP tool | `list_economic_calendar` on the [data API MCP server](/mcp-server) |
+
+## Parameters
+
+| Parameter | Description |
+| --- | --- |
+| `start_date`, `end_date` | Release date bounds in `YYYY-MM-DD` or ISO-8601 UTC (aliases `from` and `to`); `start_date` counts from 00:00 UTC and `end_date` through 23:59:59 UTC |
+| `country` | Comma-separated ISO 3166-1 alpha-2 codes (`US,GB,EU`), numeric ISO codes (`840`), or country names |
+| `currencies` | Comma-separated currency codes, such as `USD,EUR,GBP` (alias `currency`) |
+| `importance` | Comma-separated `low`, `medium` and `high` (alias `impact`); any other value returns `400` |
+| `event_name` | Case-insensitive substring of the release name, such as `CPI` or `Payrolls` |
+| `series_key` | One recurring release by exact key, such as `us-cpi-yoy` (defaults to a 5-year lookback and adds top-level `series_summary`) |
+| `q` | Case-insensitive search across event name, country name and `series_key` |
+| `updated_since`, `upcoming_only` | Incremental sync timestamp in ISO-8601 UTC, and boolean filter (`true` or `false`) for upcoming releases |
+| `format` | `json` (default) or `ics` for an RFC 5545 iCalendar feed |
+| `limit`, `cursor` | Page size (1 to 200, default 100), and the cursor carried by `next_page_url` |
+
+Follow `next_page_url` as returned: it keeps your filters and adds the cursor. Top-level JSON responses also carry `count`, `has_more`, `next_cursor` (when more rows remain), and `series_summary` (when `series_key` is set). Without `next_page_url`, the page is the last one.
+
+## Response fields
+
+| Field | Description |
+| --- | --- |
+| `id`, `series_key` | The release identifier, and the recurring series it belongs to |
+| `event_name`, `canonical_event_name` | Display title and canonical English name |
+| `currency`, `country_code`, `country_iso2`, `country_name` | Affected currency, numeric ISO country code, alpha-2 code and country name |
+| `importance`, `event_type`, `time_mode`, `status` | Impact (`low`, `medium` or `high`), type (`event`, `indicator` or `holiday`), time mode (`exact`, `all_day` or `tentative`), and status (`released` or `scheduled`) |
+| `release_at`, `updated_at` | Scheduled release timestamp and last update timestamp in UTC |
+| `actual`, `forecast`, `previous`, `old_previous`, `unit` | Formatted strings as published (such as `2.7%`); `old_previous` holds the unrevised prior reading when revised (`null` until known) |
+| `actual_numeric`, `forecast_numeric`, `previous_numeric`, `old_previous_numeric` | Parsed floating-point values for `actual`, `forecast`, `previous` and revised `old_previous` (`null` when absent) |
+| `surprise`, `surprise_pct`, `surprise_z_score`, `surprise_direction` | `actual_numeric` minus `forecast_numeric`, percent surprise, point-in-time z-score against prior releases of the same series, and direction (`beat`, `miss` or `inline`) |
+
+For the full monthly histories behind US releases, see [CPI and Inflation](/macro/cpi-pce-inflation), [Labor Market](/macro/labor-market) and [GDP and Income](/macro/gdp-income); for policy rates, see [Central Bank Interest Rates](/macro/interest-rates).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/macro/economic-calendar"
+params = {
+    "start_date": "2026-11-30",
+    "end_date": "2026-12-11",
+    "currencies": "USD,EUR",
+    "importance": "high",
+}
+
+releases = []
+while url:
+    page = requests.get(url, headers=headers, params=params).json()
+    releases.extend(page["economic_calendar"])
+    url, params = page.get("next_page_url"), None  # the next URL carries the filters
+
+def verdict(surprise):
+    if surprise is None:
+        return "pending"
+    if surprise > 0:
+        return "above forecast"
+    if surprise < 0:
+        return "below forecast"
+    return "in line"
+
+for r in releases:
+    print(r["release_at"], r["currency"], r["event_name"], r["actual"], "vs", r["forecast"], verdict(r["surprise"]))
+```
+
+```bash
+# Every US CPI YoY release in 2026, oldest first
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/economic-calendar?series_key=us-cpi-yoy&start_date=2026-01-01&end_date=2026-12-31"
+```

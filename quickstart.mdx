@@ -1,0 +1,88 @@
+---
+title: "Financial Data API Quickstart Guide in 5 Min"
+sidebarTitle: "Quickstart"
+description: "Make your first authenticated REST request to api.darvas.app/v1 in under five minutes using curl, Python or TypeScript with your dvk_ API key."
+keywords: ["API key", "first request", "getting started"]
+---
+
+<Tip>Looking for custom chart indicators? Go to the [Pine Script quickstart](/pine-script/quickstart).</Tip>
+
+<Steps>
+  <Step title="Get an API key">
+    Sign in to [Darvas](https://darvas.app), open **Settings → Data API** and create a key. It starts with `dvk_` and is shown once. Keys come with Darvas Pro, Max and Ultra. [Pricing](https://darvas.app/pricing) lists each plan's calls, and [Authentication & pricing](/authentication#plans-and-credits) explains credits.
+  </Step>
+  <Step title="Send a request">
+    Pass the key in the `X-API-KEY` header.
+
+    <CodeGroup>
+    ```bash cURL
+    curl "https://api.darvas.app/v1/company/facts?ticker=AAPL" \
+      -H "X-API-KEY: $DARVAS_API_KEY"
+    ```
+
+    ```python Python
+    import os
+    import requests
+
+    response = requests.get(
+        "https://api.darvas.app/v1/company/facts",
+        headers={"X-API-KEY": os.environ["DARVAS_API_KEY"]},
+        params={"ticker": "AAPL"},
+    )
+    print(response.json()["company_facts"]["name"])
+    ```
+
+    ```typescript TypeScript
+    const response = await fetch("https://api.darvas.app/v1/company/facts?ticker=AAPL", {
+      headers: { "X-API-KEY": process.env.DARVAS_API_KEY ?? "" },
+    });
+    const { company_facts } = (await response.json()) as { company_facts: { name: string } };
+    console.log(company_facts.name);
+    ```
+    </CodeGroup>
+
+    ```json Response
+    {
+      "company_facts": {
+        "ticker": "AAPL",
+        "name": "Apple Inc.",
+        "cik": "0000320193",
+        "exchange": "Nasdaq"
+      }
+    }
+    ```
+
+    The answer is JSON (trimmed above). A list endpoint answers one page (up to 1,000 rows per page), with a `next_page_url` while more rows remain, as [Pagination](/pagination) explains. An error answers a stable `error` code from the table in [Errors](/authentication#errors).
+  </Step>
+  <Step title="Ask from an AI agent">
+    Add `https://api.darvas.app/mcp` to Claude Code, Codex, Cursor or VS Code with the same key, as [MCP server](/mcp-server) shows. Each successful tool call costs `1 credit`, matching REST; empty responses, errors, and metadata calls (`tools/list`, `search_data_tools`, resources, prompts) cost `0` credits.
+  </Step>
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Find the endpoint" icon="signs-post" href="/ai-agents#which-endpoint-answers-which-question">
+    The endpoint and MCP tool for each kind of question.
+  </Card>
+  <Card title="Connect an AI agent" icon="server" href="/mcp-server">
+    Use 164 data tools in Claude Code, Codex, Cursor, VS Code or Windsurf.
+  </Card>
+  <Card title="Rate limits and errors" icon="gauge" href="/authentication">
+    Unified plans, call credits, concurrency limits and error codes.
+  </Card>
+  <Card title="Webhooks" icon="bell" href="/webhooks">
+    A signed POST when new filings, statements or macro releases arrive.
+  </Card>
+</CardGroup>
+
+Direct links to each guide:
+
+- [Find the endpoint](/ai-agents#which-endpoint-answers-which-question) maps every research question to its REST endpoint and MCP tool.
+- [MCP server](/mcp-server) covers client setup for Claude Code, Codex, Cursor, VS Code, Windsurf, and Devin.
+- [Authentication and pricing](/authentication) documents unified plans, call credits, concurrency limits, and error codes.
+- [Webhooks](/webhooks) explains HMAC-SHA256 signed deliveries for new filings, statements, and macro releases.
+
+## Client compatibility
+
+Endpoints use predictable `snake_case` JSON fields, ISO `YYYY-MM-DD` dates, and cursor pagination under `https://api.darvas.app/v1`. When Darvas adds new fields to an existing response object, they appear alongside the established fields so strict clients can read only the keys they need.

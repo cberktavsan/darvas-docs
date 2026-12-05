@@ -1,0 +1,57 @@
+---
+title: "Crypto Whale Trade Clusters & Price Zones API"
+sidebarTitle: "Whale trade zones"
+description: "Identify key price clusters where the largest institutional crypto whale notional traded over recent hours to map absorption and breakout zones."
+keywords: ["whale zones API", "high volume price zones", "crypto volume nodes", "taker buy sell pressure", "BTC whale levels", "OKX perpetual trade zones", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/large-trades/zones"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint ranks the price zones of an OKX perpetual swap where the most notional traded over the last day, week or month. Each zone gives the taker buy and sell notional in USD, the delta, the trade count, the newest trade and whether buyers or sellers pressed it. Zones are the fine buckets of the [session volume profile](/crypto/volume-profile), sized to the market's volatility, with the newest trades the stored buckets do not hold yet added.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | OKX perpetual swaps (`exchange=okx`, the only value) such as `BTC-USDT-SWAP` (default) |
+| Windows | `window`: `1D` (default), `1W` (7 days) or `1M` (30 days), counted back from now |
+| Zones | `limit` from `1` to `100` (default `20`), the most notional first |
+| Pressure | `buy_pressure` or `sell_pressure` when the delta is at least 8 percent of the zone's notional, else `balanced` |
+| MCP tool | `list_crypto_large_trade_zones` on the [data API MCP server](/mcp-server) |
+
+## Zone fields
+
+- **Price band.** `price_from`, `price_to` and `mid_price` bound each zone; `bucket_size` at the top level is every zone's height in price, and `since` is the window's start in UTC.
+- **Notional.** `buy_notional_usd`, `sell_notional_usd`, `total_notional_usd` and `delta_notional_usd` (bought less sold) sum every taker trade Darvas recorded in the zone during the window, with `trade_count` trades. A zone ranks by all of its trades, not only large ones.
+- **Recency and pressure.** `last_trade_time` is the zone's newest trade (`null` when unknown), and `pressure` marks one-sided flow by the 8 percent rule above.
+
+For the individual whale executions above a USD size, see [`/crypto/large-trades`](/crypto/large-trades). For per-session buckets with value areas, see [`/crypto/volume-profile`](/crypto/volume-profile). For estimated liquidation clusters near those zones, see [`/crypto/liquidations/heatmap`](/crypto/liquidation-heatmap).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+zones = requests.get(
+    "https://api.darvas.app/v1/crypto/large-trades/zones",
+    headers=headers,
+    params={"ticker": "BTC-USDT-SWAP", "window": "1W", "limit": 10},
+).json()
+
+print("Since:", zones["since"], "Zone height:", zones["bucket_size"])
+for zone in zones["zones"]:
+    print(
+        zone["price_from"], zone["price_to"],
+        "total USD:", round(zone["total_notional_usd"]),
+        "delta USD:", round(zone["delta_notional_usd"]),
+        zone["pressure"],
+    )
+```
+
+```bash
+# Top five ETH perpetual zones over the last 30 days
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/large-trades/zones?ticker=ETH-USDT-SWAP&window=1M&limit=5"
+```

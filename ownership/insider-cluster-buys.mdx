@@ -1,0 +1,45 @@
+---
+title: "Insider Cluster Buying API: Form 4 Clusters"
+sidebarTitle: "Insider cluster buys"
+description: "Find companies where several insiders bought on the open market within a window, scored by buy and sell dollars and a net insider sentiment score."
+keywords: ["insider cluster buying", "cluster buys API", "insider sentiment score", "Form 4 clusters"]
+openapi: "openapi.yaml GET /insider-trades/clusters"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint finds companies where at least `min_insiders` distinct insiders made open-market purchases within `window_days`, from Form 4 and Form 5 filings. Each cluster sums the buyers' and sellers' shares and dollars, the average buy price, the buy-to-sell dollar ratio and a net insider sentiment score from -100 to +100, and lists the insiders who bought.
+
+Exclude Rule 10b5-1 scheduled trades with `exclude_10b5_1=true`, narrow to a sector, and rank by total buy value, distinct buyers, sentiment or the newest filing.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Open-market non-derivative purchases on Forms 4 and 5 |
+| Window | 1 to 180 days ending on `as_of`; 30 by default |
+| Results | Up to 100 clusters |
+| MCP tool | `list_insider_clusters` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/insider-trades/clusters",
+    headers=headers,
+    params={
+        "window_days": 30,
+        "min_insiders": 3,
+    },
+).json()
+for cluster in answer["clusters"]:
+    print(cluster["ticker"], cluster["distinct_buyers"], cluster["total_buy_value_usd"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/insider-trades/clusters?window_days=30&min_insiders=3"
+```

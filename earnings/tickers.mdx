@@ -1,0 +1,23 @@
+---
+title: "Earnings Release Coverage Tickers API"
+sidebarTitle: "Earnings tickers"
+description: "List the tickers of every company with a 10-Q, 10-K or earnings release filed in the last two years, the companies the Earnings Releases API answers for."
+noindex: true
+openapi: "openapi.yaml GET /earnings/tickers"
+hideApiMarker: true
+---
+
+## Overview
+
+Every company with a 10-Q, 10-K or earnings release filed in the last two years, by its current ticker, in order.
+
+**MCP tool:** `list_earnings_tickers` on the [data API MCP server](/mcp-server).
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+tickers = requests.get("https://api.darvas.app/v1/earnings/tickers", headers=headers).json()["tickers"]
+print(len(tickers), tickers[:10])
+```

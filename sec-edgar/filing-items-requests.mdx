@@ -1,0 +1,44 @@
+---
+title: "Async SEC Filing Section Extraction Status API"
+sidebarTitle: "Section status"
+description: "Poll asynchronous SEC filing section extraction jobs returned with HTTP 202 when a requested 10-K, 10-Q or 8-K item is being parsed on demand."
+openapi: "openapi.yaml GET /filings/items/requests/{request_id}"
+hideApiMarker: true
+---
+
+## Overview
+
+A `/filings/items` request for a filing Darvas has not read yet answers `202` with a `request_id` and a `result_url`. Polling the `result_url` answers one of three bodies:
+
+**MCP tool:** `get_filing_items_request` on the [data API MCP server](/mcp-server).
+
+| `status` | Meaning | What to do |
+| --- | --- | --- |
+| `processing` | Darvas is reading the filing | Poll again after `Retry-After` seconds |
+| none, the items | The filing is read | The body is the `/filings/items` answer for the first request's parameters |
+| `failed` | SEC EDGAR did not serve the filing, or 5 minutes passed | Send the first request again |
+
+Most filings are read within a few seconds. A request is kept for 30 days; its `result_url` then answers 404.
+
+## Example
+
+```python
+import os
+import time
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+first = requests.get(
+    "https://api.darvas.app/v1/filings/items",
+    headers=headers,
+    params={"ticker": "MSFT", "filing_type": "10-K", "year": 1998},
+)
+body = first.json()
+while body.get("status") == "processing":
+    time.sleep(int(first.headers.get("Retry-After", 5)))
+    body = requests.get(first.headers["Location"], headers=headers).json()
+if body.get("status") == "failed":
+    print(body["message"])
+else:
+    print([item["number"] for item in body["items"]])
+```

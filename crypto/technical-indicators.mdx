@@ -1,0 +1,72 @@
+---
+title: "Crypto Technical Indicators API: RSI, MACD"
+sidebarTitle: "Technical indicators"
+description: "Compute server-side RSI-14, MACD, EMA, SMA, Bollinger Bands, ATR-14, relative volume and returns on multi-exchange crypto bars across timeframes."
+keywords: ["crypto technical indicators API", "crypto RSI API", "crypto MACD API", "Bollinger Bands API", "ATR crypto", "BTC-ALLUSD", "crypto ratio RSI", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/indicators"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint computes technical indicators server-side over the newest candles of a Darvas aggregated pair (by default) or a single exchange instrument, across any stored frame from one minute to one month. Agents and scripts get moving averages, RSI, MACD, Bollinger Bands, ATR, relative volume, range extremes and trailing returns in one call without downloading raw candles. The newest candle may still be open, matching a live chart.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` (default) reads Darvas aggregated candles across every primary exchange listing the pair, including `ALLUSD` pairs (`BTC-ALLUSD`, `BTC-ALLUSD-SWAP`) |
+| Single exchanges | `okx`, `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Formulas | Inverses, ratios, spreads and arithmetic over listed crypto instruments, typed (`USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT`, `COINBASE:BTCUSD - BINANCE:BTCUSDT`) or canonical (`1 / [okx:BTC-USDT-SWAP]`), on `exchange=formula` |
+| Frames | `minute` x 1, 5, 15, 30; `hour` x 1, 2, 4, 6, 12; `day`, `week`, `month` x 1, in UTC |
+| Default frame | `interval=hour` with `interval_multiplier=4` (4-hour candles); any other `interval` defaults `interval_multiplier` to `1` |
+| Lookback window | `limit` from `30` to `500` candles, default `250` |
+| MCP tool | `get_crypto_indicators` on the [data API MCP server](/mcp-server) |
+
+## Indicators returned
+
+Every indicator is computed in bars of the requested frame over the `bars_analyzed` newest candles.
+
+| Group | Fields | Definition |
+| --- | --- | --- |
+| Snapshot | `latest_time`, `latest_close`, `bars_analyzed` | Start UTC timestamp and close of the newest candle, plus count of candles analyzed |
+| Moving averages | `sma_20`, `sma_50`, `sma_200`, `ema_12`, `ema_26` | 20-, 50- and 200-bar simple moving averages; 12- and 26-bar exponential moving averages |
+| Momentum | `rsi_14`, `macd`, `macd_signal`, `macd_histogram` | 14-bar Wilder RSI (0 to 100); `ema_12 - ema_26`, its 9-bar EMA signal line, and `macd - macd_signal` |
+| Volatility | `bollinger_upper`, `bollinger_middle`, `bollinger_lower`, `atr_14` | 20-bar SMA with +/- 2 standard deviation bands; 14-bar Wilder Average True Range |
+| Volume | `avg_volume_20`, `relative_volume` | Mean volume of the last 20 candles, and the newest candle's volume divided by that mean |
+| Range and returns | `period_high`, `period_low`, `pct_from_period_high`, `return_1_bar_pct`, `return_5_bar_pct`, `return_20_bar_pct` | High, low and percent distance from the high across `bars_analyzed`; close-to-close percent returns over 1, 5 and 20 bars |
+
+Price-denominated values and `avg_volume_20` keep eight significant digits so both six-figure bitcoin prices and sub-cent tokens keep precision. Percentage returns and `pct_from_period_high` round to two decimal places, and `relative_volume` rounds to four. Any indicator whose lookback exceeds `bars_analyzed` (such as `sma_200` when `limit=100` or on a newly listed token) is `null`.
+
+## Venues and related endpoints
+
+Because `exchange` defaults to `darvas`, requests for canonical pairs such as `BTC-USDT-SWAP` or `BTC-ALLUSD` aggregate across all constituent exchanges. Pass comma-separated `venues` (such as `venues=binance,coinbase,kraken`) with `exchange=darvas` to restrict aggregation to specific venues; any single exchange refuses `venues` with `400`. Aggregated answers return `constituents` and `venues` (`null` when unfiltered); single-exchange answers omit both.
+
+A formula `ticker` such as `USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT` or `[okx:BTC-USDT-SWAP] / [okx:NVDA-USDT-SWAP]` computes every indicator over the formula's candles, joined from its legs' candles at the times all of them hold one; the answer carries `exchange` `formula`, `market_type` `synthetic`, the canonical `ticker`, a `display_symbol` and the `legs`. A multi-leg formula has volume `0`, so its `avg_volume_20` is `0` and `relative_volume` is `null`. The [prices page](/crypto/prices#inverse-ratio-and-spread-formulas) explains the syntax and the crypto-only rule.
+
+Use [`/crypto/prices`](/crypto/prices) for raw OHLCV candles, [`/crypto/prices/snapshot`](/crypto/price-snapshot) for the latest minute close, [`/crypto/footprint`](/crypto/footprint-charts) for price-level order flow and [`/crypto/tickers`](/crypto/tickers) to list canonical IDs and constituents.
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/indicators",
+    headers=headers,
+    params={"ticker": "BTC-ALLUSD", "interval": "hour", "interval_multiplier": 4},
+).json()
+ind = resp["indicators"]
+print("Constituents:", resp["constituents"])
+print("Close:", ind["latest_close"], "RSI-14:", ind["rsi_14"], "MACD hist:", ind["macd_histogram"], "ATR-14:", ind["atr_14"])
+```
+
+```bash
+# 4-hour RSI and MACD of ETH priced in BTC, from the ETH and BTC USDT pairs
+curl -H "X-API-KEY: $DARVAS_API_KEY" -G "https://api.darvas.app/v1/crypto/indicators" \
+  --data-urlencode "ticker=ETHUSDT/BTCUSDT"
+
+# Daily ETH perpetual indicators across Binance, Bybit and OKX
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/indicators?ticker=ETH-USDT-SWAP&exchange=darvas&venues=binance,bybit,okx&interval=day&limit=250"
+```

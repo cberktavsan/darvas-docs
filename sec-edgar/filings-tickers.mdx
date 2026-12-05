@@ -1,0 +1,50 @@
+---
+title: "SEC EDGAR Filings Supported Tickers API"
+sidebarTitle: "Filings tickers"
+description: "List every active and former stock ticker indexed in the Darvas SEC EDGAR Filings API so pipelines can resolve symbols before querying forms."
+noindex: true
+keywords: ["SEC filings ticker list", "EDGAR ticker list", "10-K coverage", "SEC filer tickers", "MCP SEC filings", "AI agent EDGAR lookup"]
+openapi: "openapi.yaml GET /filings/tickers"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the ticker symbols that [SEC Filings](/sec-edgar/filings) accepts as `ticker`: current tickers on SEC's company list and former ones of delisted and renamed companies, whose filings since 1994 remain available.
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `resource: "filings"` and `tickers`, sorted alphabetically |
+| Tickers | Current and former symbols, uppercase, 1 to 12 letters, digits, dots or dashes |
+| Size | One response, no pagination, up to 100,000 tickers |
+| Parameters | None |
+| MCP tool | `list_filings_tickers` on the [data API MCP server](/mcp-server) |
+
+## Usage
+
+Check a ticker here before you page its filings, or pick the companies of a bulk download. List the form types to filter by with [SEC Filing Types](/sec-edgar/filing-types), and list companies by CIK with [SEC Filings CIKs](/sec-edgar/filings-ciks). The list matches [Company Facts Tickers](/companies/tickers).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1"
+
+tickers = set(requests.get(f"{base}/filings/tickers", headers=headers).json()["tickers"])
+if "NVDA" in tickers:
+    filings = requests.get(
+        f"{base}/filings",
+        headers=headers,
+        params={"ticker": "NVDA", "filing_type": "10-K", "limit": 5},
+    ).json()["filings"]
+    for filing in filings:
+        print(filing["filing_date"], filing["filing_type"], filing["url"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/tickers"
+```

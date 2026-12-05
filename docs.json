@@ -1,0 +1,665 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Darvas",
+  "description": "Darvas financial data API docs: SEC filings, statements, 13F, stock, macro, crypto, DeFi and prediction market data, an MCP server and Pine Script.",
+  "colors": {
+    "primary": "#171717",
+    "light": "#ffffff",
+    "dark": "#000000"
+  },
+  "appearance": {
+    "default": "system",
+    "strict": false
+  },
+  "background": {
+    "color": {
+      "light": "#ffffff",
+      "dark": "#000000"
+    }
+  },
+  "fonts": {
+    "family": "Inter"
+  },
+  "styling": {
+    "latex": false
+  },
+  "favicon": "/favicon.svg",
+  "seo": {
+    "indexing": "navigable",
+    "metatags": {
+      "twitter:site": "@askdarvas"
+    },
+    "organization": {
+      "name": "Darvas",
+      "url": "https://darvas.app",
+      "sameAs": [
+        "https://x.com/askdarvas",
+        "https://github.com/cberktavsan/darvas-docs"
+      ]
+    }
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "claude",
+      "chatgpt",
+      "perplexity",
+      "grok",
+      "aistudio",
+      "devin",
+      "mcp",
+      "add-mcp",
+      "cursor",
+      "vscode",
+      "windsurf",
+      "devin-mcp",
+      {
+        "title": "Connect the Darvas API MCP",
+        "description": "Add https://api.darvas.app/mcp to your agent with your API key or an OAuth sign-in",
+        "icon": "server",
+        "href": "https://docs.darvas.app/mcp-server"
+      },
+      "download-spec"
+    ]
+  },
+  "markdown": {
+    "instructions": [
+      "These docs cover the Darvas API, its MCP servers (including Code Mode), data and workspace webhooks, and Pine Script custom indicators for Darvas charts.",
+      "https://docs.darvas.app/llms.txt lists every indexed docs page with a summary, https://docs.darvas.app/llms-full.txt holds them in one file, https://docs.darvas.app/skill.md summarizes Darvas capabilities in agent skill format, and https://darvas.app/llms.txt lists live market tools and platform discovery metadata. Add .md to any docs page URL to read that page as Markdown. The lookup lists of tickers, types and series are named at https://docs.darvas.app/ai-agents.",
+      "The docs MCP server https://docs.darvas.app/mcp searches and reads these docs. It needs no key.",
+      "Call the REST API at https://api.darvas.app/v1. Send the API key, which starts with dvk_, in the X-API-KEY header or as Authorization: Bearer. The OpenAPI 3.1 spec of all 168 operations is https://docs.darvas.app/openapi.yaml.",
+      "Name a company by ticker or cik. A share class takes a dot or a dash, so BRK.B and BRK-B name the same shares. Dates are YYYY-MM-DD.",
+      "A list answer holds one page. Request its next_page_url as it is until the answer has none. limit counts rows across all pages.",
+      "Errors are JSON with a stable error code and a message: 400 VALIDATION_ERROR, 401 UNAUTHORIZED, 403 PLAN_REQUIRED, 404 NOT_FOUND, 429 RATE_LIMITED or QUOTA_EXCEEDED, 500 INTERNAL_ERROR and 503 UNAVAILABLE. On a 429, wait the seconds in Retry-After. 1 credit = 1 successful call: a 2xx answer with data costs one credit however many rows it holds (at most 1,000 a page), and empty answers, errors and FINRA /short-volume cost 0 credits.",
+      "The Darvas API MCP server is https://api.darvas.app/mcp (also at https://api.darvas.app/v1/mcp and https://darvas.app/api/data/v1/mcp; Streamable HTTP, MCP 2026-07-28 stateless discovery with 2025-11-25, 2025-06-18 and 2025-03-26 fallback, authenticated with a dvk_ API key in X-API-KEY or as a Bearer token, or with an OAuth 2.1 access token that holds data:read sent as a Bearer token, metadata at https://api.darvas.app/.well-known/oauth-protected-resource/mcp). Connect with ?mode=code for Code Mode (search, execute and whoami in 5,567 bytes, 97.9% smaller than the full 164-tool list); default progressive mode lists 8 flagship tools plus search_data_tools and call_data_tool; ?mode=full or ?codemode=false lists all 164 tools (add &output_schema=true for output schemas); ?toolsets=sec,crypto,macro lists domains. Every tool is callable by name, direct tools accept response_format (json, compact or tsv) and fields, and darvas://catalog/* resources cost 0 credits. The Terminal MCP server at https://darvas.app/mcp uses OAuth 2.1 with PKCE S256, open HTTPS CIMD and RFC 7591 dynamic client registration at POST /oauth/register, lists search, execute, whoami and 7 direct read tools by default (?mode=code for search, execute and whoami; ?mode=full or ?codemode=false for every MCP operation), uses darvas:read by default with cumulative step-up to darvas:read darvas:write plus idempotencyKey and form elicitation for workspace writes, and never places exchange orders. See https://docs.darvas.app/mcp-server, https://docs.darvas.app/code-mode and https://docs.darvas.app/terminal-mcp.",
+      "The data API covers SEC filers and their filings, statements, XBRL facts, debt maturities, ownership and earnings, US stock prices, technicals and FINRA short volume, macro series and a global economic calendar.",
+      "Its crypto data covers prices, indices, order books, order flow, volume profiles, derivatives, options, liquidations, spot ETF flows and a screener across 9 exchanges. It also covers DeFi protocols, stablecoins, yields and DEX pairs, and Polymarket, Kalshi and OKX prediction markets. https://docs.darvas.app/market-coverage gives the history and update time of each dataset.",
+      "https://docs.darvas.app/ai-agents names the endpoint and the MCP tool that answer each kind of question about these datasets.",
+      "Custom indicators for Darvas charts are Pine Script v5 or v6 indicator() or strategy() scripts. Darvas rewrites Pine v1 to v4 to v5 and runs no other indicator language. Start at https://docs.darvas.app/pine-script/introduction.",
+      "https://docs.darvas.app/pine-script/support lists the Pine Script that Darvas runs. https://docs.darvas.app/pine-script/request-security covers request.security() and request.financial(), and https://docs.darvas.app/pine-script/limits lists the run limits.",
+      "Workspace webhooks, on Darvas Pro, Max and Ultra, send a signed POST for alarm fires and pauses, scheduled answers, economic calendar alerts, ETF flow updates, ended connections and the data API events. https://docs.darvas.app/pro/webhooks lists every event, its object and how to verify the Darvas-Signature header."
+    ]
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Overview",
+        "pages": [
+          "overview",
+          "quickstart",
+          "authentication",
+          "mcp-server",
+          "code-mode",
+          "terminal-mcp",
+          "ai-agents",
+          "webhooks",
+          "pagination",
+          "market-coverage"
+        ]
+      },
+      {
+        "group": "Datasets",
+        "pages": [
+          "companies/dossier",
+          {
+            "group": "Company Profiles",
+            "pages": [
+              "companies/profile",
+              "companies/tickers",
+              "companies/ciks",
+              "companies/search",
+              "companies/government-contracts"
+            ]
+          },
+          {
+            "group": "Earnings & KPIs",
+            "pages": [
+              "earnings/releases",
+              "earnings/tickers",
+              "earnings/kpis",
+              "earnings/guidance",
+              "earnings/non-gaap",
+              "earnings/kpi-tickers",
+              "earnings/kpi-sectors"
+            ]
+          },
+          {
+            "group": "SEC EDGAR Filings",
+            "pages": [
+              "sec-edgar/filings",
+              "sec-edgar/filings-tickers",
+              "sec-edgar/filings-ciks",
+              "sec-edgar/filing-types",
+              "sec-edgar/filing-items",
+              "sec-edgar/filing-items-requests",
+              "sec-edgar/filing-item-types",
+              "sec-edgar/8k-events",
+              "sec-edgar/8k-event-types",
+              "sec-edgar/full-text-search",
+              "sec-edgar/ipo-filings",
+              "sec-edgar/filings-feed",
+              "sec-edgar/8k-structured-events",
+              "sec-edgar/rule-10b5-1-plans",
+              "sec-edgar/crypto-treasuries",
+              "sec-edgar/form-d-offerings"
+            ]
+          },
+          {
+            "group": "Financial Statements",
+            "pages": [
+              "financials/income-statements",
+              "financials/balance-sheets",
+              "financials/cash-flow-statements",
+              "financials/all-statements",
+              "financials/tickers",
+              "financials/line-items",
+              "financials/stock-screener",
+              "financials/screener-filters",
+              "financials/debt-schedule"
+            ]
+          },
+          {
+            "group": "As-Reported & XBRL",
+            "pages": [
+              "financials/as-reported-income-statements",
+              "financials/as-reported-balance-sheets",
+              "financials/as-reported-cash-flow-statements",
+              "financials/as-reported-statements",
+              "financials/xbrl-facts"
+            ]
+          },
+          {
+            "group": "Segments",
+            "pages": [
+              "financials/segment-income-statements",
+              "financials/segment-balance-sheets",
+              "financials/segment-cash-flow-statements",
+              "financials/segments"
+            ]
+          },
+          {
+            "group": "Valuation & Peers",
+            "pages": [
+              "financials/metrics",
+              "financials/metrics-snapshot",
+              "financials/metrics-tickers",
+              "financials/peer-comparison",
+              "financials/extended-metrics",
+              "financials/metrics-catalog",
+              "financials/quality-scores",
+              "financials/dcf-valuation",
+              "financials/valuation-history"
+            ]
+          },
+          {
+            "group": "Ownership, Insiders & 13F",
+            "pages": [
+              "ownership/insider-trading",
+              "ownership/form-144-sale-notices",
+              "ownership/insider-holdings",
+              "ownership/beneficial-13d-13g",
+              "ownership/activist-13d",
+              "ownership/etf-fund-holdings",
+              "ownership/fund-tickers",
+              "ownership/13f-institutional-holdings",
+              "ownership/13f-investors",
+              "ownership/13f-tickers",
+              "ownership/13f-position-changes",
+              "ownership/13f-most-bought",
+              "ownership/insider-screener",
+              "ownership/insider-cluster-buys",
+              "ownership/ownership-summary"
+            ]
+          },
+          {
+            "group": "Stocks & Short Interest",
+            "pages": [
+              "stocks/historical-prices",
+              "stocks/dividends",
+              "stocks/splits",
+              "stocks/price-snapshot",
+              "stocks/market-snapshot",
+              "stocks/tickers",
+              "stocks/snapshot-tickers",
+              "stocks/technical-indicators",
+              "stocks/financial-news",
+              "stocks/fails-to-deliver",
+              "stocks/short-volume",
+              "stocks/risk-statistics"
+            ]
+          },
+          {
+            "group": "Futures (CFTC COT)",
+            "pages": [
+              "futures/commitment-of-traders",
+              "futures/cot-markets",
+              "futures/cot-analytics"
+            ]
+          },
+          {
+            "group": "Tokenized Stocks",
+            "pages": [
+              "tokenized-stocks/snapshot",
+              "tokenized-stocks/markets",
+              "tokenized-stocks/prices",
+              "tokenized-stocks/trades"
+            ]
+          },
+          {
+            "group": "Crypto Markets",
+            "pages": [
+              "crypto/prices",
+              "crypto/price-snapshot",
+              "crypto/market-snapshot",
+              "crypto/tickers",
+              "crypto/aggregated-volume",
+              "crypto/market-context",
+              "crypto/index-prices",
+              "crypto/index-snapshot",
+              "crypto/hyperliquid-markets",
+              "crypto/etf-flows",
+              "crypto/coinbase-premium",
+              "crypto/sentiment-index",
+              "crypto/volatility-correlation"
+            ]
+          },
+          {
+            "group": "Crypto Order Flow",
+            "pages": [
+              "crypto/trades",
+              "crypto/order-flow",
+              "crypto/footprint-charts",
+              "crypto/large-trades",
+              "crypto/whale-trade-zones",
+              "crypto/order-book",
+              "crypto/order-book-heatmap",
+              "crypto/order-book-imbalance"
+            ]
+          },
+          {
+            "group": "Crypto Profiles & Structure",
+            "pages": [
+              "crypto/volume-profile",
+              "crypto/fixed-range-volume-profile",
+              "crypto/tpo-market-profile",
+              "crypto/market-structure",
+              "crypto/technical-indicators"
+            ]
+          },
+          {
+            "group": "Crypto Derivatives",
+            "pages": [
+              "crypto/derivatives",
+              "crypto/derivatives-snapshot",
+              "crypto/open-interest-scanner",
+              "crypto/options-chain",
+              "crypto/options-iv-skew",
+              "crypto/liquidations",
+              "crypto/liquidation-heatmap",
+              "crypto/funding-arbitrage",
+              "crypto/aggregated-derivatives",
+              "crypto/basis",
+              "crypto/options-analytics",
+              "crypto/dvol-index"
+            ]
+          },
+          {
+            "group": "Crypto Screener",
+            "pages": [
+              "crypto/screener",
+              "crypto/screener-metrics"
+            ]
+          },
+          {
+            "group": "DeFi",
+            "pages": [
+              "defi/protocols-tvl",
+              "defi/stablecoins",
+              "defi/yields",
+              "defi/dex-tokens",
+              "defi/fees-revenue",
+              "defi/dex-volumes",
+              "defi/protocol-profile"
+            ]
+          },
+          {
+            "group": "Prediction Markets",
+            "pages": [
+              "prediction-markets/markets",
+              "prediction-markets/series",
+              "prediction-markets/arbitrage",
+              "prediction-markets/market-detail",
+              "prediction-markets/order-book",
+              "prediction-markets/macro-odds"
+            ]
+          },
+          {
+            "group": "Macro & GPU Economics",
+            "pages": [
+              {
+                "group": "Economic Calendar",
+                "pages": [
+                  "macro/economic-calendar",
+                  "macro/economic-calendar-countries"
+                ]
+              },
+              {
+                "group": "Interest Rates",
+                "pages": [
+                  "macro/interest-rates",
+                  "macro/interest-rates-snapshot",
+                  "macro/central-banks"
+                ]
+              },
+              {
+                "group": "Yield Curve",
+                "pages": [
+                  "macro/treasury-yield-curve",
+                  "macro/treasury-yield-curve-snapshot"
+                ]
+              },
+              {
+                "group": "Liquidity & Recession Signals",
+                "pages": [
+                  "macro/fed-net-liquidity",
+                  "macro/yield-curve-spreads"
+                ]
+              },
+              {
+                "group": "Inflation",
+                "pages": [
+                  "macro/cpi-pce-inflation",
+                  "macro/inflation-snapshot",
+                  "macro/inflation-series"
+                ]
+              },
+              {
+                "group": "Labor Market",
+                "pages": [
+                  "macro/labor-market",
+                  "macro/labor-market-snapshot",
+                  "macro/labor-market-series"
+                ]
+              },
+              {
+                "group": "GDP & Income",
+                "pages": [
+                  "macro/gdp-income",
+                  "macro/gdp-snapshot",
+                  "macro/gdp-series"
+                ]
+              },
+              {
+                "group": "GPU Rental Prices",
+                "pages": [
+                  "macro/gpu-rental-prices",
+                  "macro/gpu-prices-snapshot",
+                  "macro/gpu-prices-series"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "group": "Workspace",
+        "pages": [
+          "pro/webhooks"
+        ]
+      },
+      {
+        "group": "Pine Script",
+        "pages": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "pine-script/introduction",
+              "pine-script/quickstart",
+              "pine-script/editor"
+            ]
+          },
+          {
+            "group": "Language Reference",
+            "pages": [
+              "pine-script/support",
+              "pine-script/request-security",
+              "pine-script/limits"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "pine-script/ai-assistant",
+              "pine-script/sharing",
+              "pine-script/alerts"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "api": {
+    "playground": {
+      "display": "interactive",
+      "proxy": false
+    },
+    "examples": {
+      "languages": [
+        "curl",
+        "python",
+        "javascript"
+      ],
+      "defaults": "required"
+    }
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "https://darvas.app"
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "Support",
+        "href": "mailto:support@darvas.app"
+      }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Open Darvas",
+      "href": "https://darvas.app/terminal"
+    }
+  },
+  "footer": {
+    "socials": {
+      "x": "https://x.com/askdarvas",
+      "github": "https://github.com/cberktavsan/darvas-docs"
+    },
+    "links": [
+      {
+        "header": "Agent discovery",
+        "items": [
+          {
+            "label": "Darvas site llms.txt",
+            "href": "https://darvas.app/llms.txt"
+          },
+          {
+            "label": "Docs llms.txt",
+            "href": "https://docs.darvas.app/llms.txt"
+          },
+          {
+            "label": "Agent skill.md",
+            "href": "https://docs.darvas.app/skill.md"
+          },
+          {
+            "label": "OpenAPI spec",
+            "href": "https://docs.darvas.app/openapi.yaml"
+          }
+        ]
+      }
+    ]
+  },
+  "redirects": [
+    { "source": "/data-api", "destination": "/quickstart" },
+    { "source": "/data-api/sources", "destination": "/market-coverage" },
+    { "source": "/data-api/openapi.yaml", "destination": "/openapi.yaml" },
+    { "source": "/data-api/quickstart", "destination": "/quickstart" },
+    { "source": "/data-api/authentication", "destination": "/authentication" },
+    { "source": "/data-api/mcp", "destination": "/mcp-server" },
+    { "source": "/data-api/ai-agents", "destination": "/ai-agents" },
+    { "source": "/data-api/webhooks", "destination": "/webhooks" },
+    { "source": "/data-api/pagination", "destination": "/pagination" },
+    { "source": "/data-api/coverage", "destination": "/market-coverage" },
+    { "source": "/data-api/company-dossier", "destination": "/companies/dossier" },
+    { "source": "/data-api/company-facts", "destination": "/companies/profile" },
+    { "source": "/data-api/company-facts/tickers", "destination": "/companies/tickers" },
+    { "source": "/data-api/company-facts/ciks", "destination": "/companies/ciks" },
+    { "source": "/data-api/earnings", "destination": "/earnings/releases" },
+    { "source": "/data-api/earnings/tickers", "destination": "/earnings/tickers" },
+    { "source": "/data-api/kpi/metrics", "destination": "/earnings/kpis" },
+    { "source": "/data-api/kpi/guidance", "destination": "/earnings/guidance" },
+    { "source": "/data-api/kpi/non-gaap", "destination": "/earnings/non-gaap" },
+    { "source": "/data-api/kpi/tickers", "destination": "/earnings/kpi-tickers" },
+    { "source": "/data-api/kpi/sectors", "destination": "/earnings/kpi-sectors" },
+    { "source": "/data-api/filings", "destination": "/sec-edgar/filings" },
+    { "source": "/data-api/filings/tickers", "destination": "/sec-edgar/filings-tickers" },
+    { "source": "/data-api/filings/ciks", "destination": "/sec-edgar/filings-ciks" },
+    { "source": "/data-api/filings/types", "destination": "/sec-edgar/filing-types" },
+    { "source": "/data-api/filings/items", "destination": "/sec-edgar/filing-items" },
+    { "source": "/data-api/filings/items-requests", "destination": "/sec-edgar/filing-items-requests" },
+    { "source": "/data-api/filings/item-types", "destination": "/sec-edgar/filing-item-types" },
+    { "source": "/data-api/filings/events", "destination": "/sec-edgar/8k-events" },
+    { "source": "/data-api/filings/event-types", "destination": "/sec-edgar/8k-event-types" },
+    { "source": "/data-api/search", "destination": "/sec-edgar/full-text-search" },
+    { "source": "/data-api/ipos", "destination": "/sec-edgar/ipo-filings" },
+    { "source": "/data-api/financials/income-statements", "destination": "/financials/income-statements" },
+    { "source": "/data-api/financials/balance-sheets", "destination": "/financials/balance-sheets" },
+    { "source": "/data-api/financials/cash-flow-statements", "destination": "/financials/cash-flow-statements" },
+    { "source": "/data-api/financials/all", "destination": "/financials/all-statements" },
+    { "source": "/data-api/financials/tickers", "destination": "/financials/tickers" },
+    { "source": "/data-api/financials/search/line-items", "destination": "/financials/line-items" },
+    { "source": "/data-api/financials/search/screener", "destination": "/financials/stock-screener" },
+    { "source": "/data-api/financials/search/screener-filters", "destination": "/financials/screener-filters" },
+    { "source": "/data-api/financials/debt-schedule", "destination": "/financials/debt-schedule" },
+    { "source": "/data-api/financials/as-reported/income-statements", "destination": "/financials/as-reported-income-statements" },
+    { "source": "/data-api/financials/as-reported/balance-sheets", "destination": "/financials/as-reported-balance-sheets" },
+    { "source": "/data-api/financials/as-reported/cash-flow-statements", "destination": "/financials/as-reported-cash-flow-statements" },
+    { "source": "/data-api/financials/as-reported/all", "destination": "/financials/as-reported-statements" },
+    { "source": "/data-api/financials/xbrl-facts", "destination": "/financials/xbrl-facts" },
+    { "source": "/data-api/financials/segments/income-statements", "destination": "/financials/segment-income-statements" },
+    { "source": "/data-api/financials/segments/balance-sheets", "destination": "/financials/segment-balance-sheets" },
+    { "source": "/data-api/financials/segments/cash-flow-statements", "destination": "/financials/segment-cash-flow-statements" },
+    { "source": "/data-api/financials/segments/all", "destination": "/financials/segments" },
+    { "source": "/data-api/financial-metrics/metrics", "destination": "/financials/metrics" },
+    { "source": "/data-api/financial-metrics/snapshot", "destination": "/financials/metrics-snapshot" },
+    { "source": "/data-api/financial-metrics/tickers", "destination": "/financials/metrics-tickers" },
+    { "source": "/data-api/financials/peer-comparison", "destination": "/financials/peer-comparison" },
+    { "source": "/data-api/insider-trades", "destination": "/ownership/insider-trading" },
+    { "source": "/data-api/sale-notices", "destination": "/ownership/form-144-sale-notices" },
+    { "source": "/data-api/insider-ownership", "destination": "/ownership/insider-holdings" },
+    { "source": "/data-api/ownership/beneficial", "destination": "/ownership/beneficial-13d-13g" },
+    { "source": "/data-api/ownership/activist", "destination": "/ownership/activist-13d" },
+    { "source": "/data-api/funds/holdings", "destination": "/ownership/etf-fund-holdings" },
+    { "source": "/data-api/funds/tickers", "destination": "/ownership/fund-tickers" },
+    { "source": "/data-api/institutional/holdings", "destination": "/ownership/13f-institutional-holdings" },
+    { "source": "/data-api/institutional/investors", "destination": "/ownership/13f-investors" },
+    { "source": "/data-api/institutional/tickers", "destination": "/ownership/13f-tickers" },
+    { "source": "/data-api/prices/historical", "destination": "/stocks/historical-prices" },
+    { "source": "/data-api/prices/dividends", "destination": "/stocks/dividends" },
+    { "source": "/data-api/prices/splits", "destination": "/stocks/splits" },
+    { "source": "/data-api/prices/snapshot", "destination": "/stocks/price-snapshot" },
+    { "source": "/data-api/prices/market-snapshot", "destination": "/stocks/market-snapshot" },
+    { "source": "/data-api/prices/tickers", "destination": "/stocks/tickers" },
+    { "source": "/data-api/prices/snapshot-tickers", "destination": "/stocks/snapshot-tickers" },
+    { "source": "/data-api/prices/technicals", "destination": "/stocks/technical-indicators" },
+    { "source": "/data-api/news", "destination": "/stocks/financial-news" },
+    { "source": "/data-api/fails-to-deliver", "destination": "/stocks/fails-to-deliver" },
+    { "source": "/data-api/short-volume", "destination": "/stocks/short-volume" },
+    { "source": "/data-api/cot", "destination": "/futures/commitment-of-traders" },
+    { "source": "/data-api/cot-markets", "destination": "/futures/cot-markets" },
+    { "source": "/data-api/tokenized-stocks/snapshot", "destination": "/tokenized-stocks/snapshot" },
+    { "source": "/data-api/tokenized-stocks/list", "destination": "/tokenized-stocks/markets" },
+    { "source": "/data-api/tokenized-stocks/prices", "destination": "/tokenized-stocks/prices" },
+    { "source": "/data-api/tokenized-stocks/trades", "destination": "/tokenized-stocks/trades" },
+    { "source": "/data-api/crypto/prices", "destination": "/crypto/prices" },
+    { "source": "/data-api/crypto/snapshot", "destination": "/crypto/price-snapshot" },
+    { "source": "/data-api/crypto/market-snapshot", "destination": "/crypto/market-snapshot" },
+    { "source": "/data-api/crypto/tickers", "destination": "/crypto/tickers" },
+    { "source": "/data-api/crypto/volume-aggregated", "destination": "/crypto/aggregated-volume" },
+    { "source": "/data-api/crypto/context", "destination": "/crypto/market-context" },
+    { "source": "/data-api/crypto/index-prices", "destination": "/crypto/index-prices" },
+    { "source": "/data-api/crypto/index-snapshot", "destination": "/crypto/index-snapshot" },
+    { "source": "/data-api/crypto/hyperliquid-markets", "destination": "/crypto/hyperliquid-markets" },
+    { "source": "/data-api/crypto/etf-flows", "destination": "/crypto/etf-flows" },
+    { "source": "/data-api/crypto/trades", "destination": "/crypto/trades" },
+    { "source": "/data-api/crypto/order-flow", "destination": "/crypto/order-flow" },
+    { "source": "/data-api/crypto/footprint", "destination": "/crypto/footprint-charts" },
+    { "source": "/data-api/crypto/large-trades", "destination": "/crypto/large-trades" },
+    { "source": "/data-api/crypto/large-trades-zones", "destination": "/crypto/whale-trade-zones" },
+    { "source": "/data-api/crypto/order-book", "destination": "/crypto/order-book" },
+    { "source": "/data-api/crypto/order-book-heatmap", "destination": "/crypto/order-book-heatmap" },
+    { "source": "/data-api/crypto/volume-profile", "destination": "/crypto/volume-profile" },
+    { "source": "/data-api/crypto/volume-profile-fixed-range", "destination": "/crypto/fixed-range-volume-profile" },
+    { "source": "/data-api/crypto/tpo", "destination": "/crypto/tpo-market-profile" },
+    { "source": "/data-api/crypto/market-structure", "destination": "/crypto/market-structure" },
+    { "source": "/data-api/crypto/indicators", "destination": "/crypto/technical-indicators" },
+    { "source": "/data-api/crypto/derivatives", "destination": "/crypto/derivatives" },
+    { "source": "/data-api/crypto/derivatives-snapshot", "destination": "/crypto/derivatives-snapshot" },
+    { "source": "/data-api/crypto/derivatives-oi-scan", "destination": "/crypto/open-interest-scanner" },
+    { "source": "/data-api/crypto/derivatives-option-chain", "destination": "/crypto/options-chain" },
+    { "source": "/data-api/crypto/derivatives-iv-skew", "destination": "/crypto/options-iv-skew" },
+    { "source": "/data-api/crypto/liquidations", "destination": "/crypto/liquidations" },
+    { "source": "/data-api/crypto/liquidations-heatmap", "destination": "/crypto/liquidation-heatmap" },
+    { "source": "/data-api/crypto/screener", "destination": "/crypto/screener" },
+    { "source": "/data-api/crypto/screener-metrics", "destination": "/crypto/screener-metrics" },
+    { "source": "/data-api/defi/protocols", "destination": "/defi/protocols-tvl" },
+    { "source": "/data-api/defi/stablecoins", "destination": "/defi/stablecoins" },
+    { "source": "/data-api/defi/yields", "destination": "/defi/yields" },
+    { "source": "/data-api/defi/dex-tokens", "destination": "/defi/dex-tokens" },
+    { "source": "/data-api/prediction-markets/markets", "destination": "/prediction-markets/markets" },
+    { "source": "/data-api/prediction-markets/series", "destination": "/prediction-markets/series" },
+    { "source": "/data-api/prediction-markets/arbitrage", "destination": "/prediction-markets/arbitrage" },
+    { "source": "/data-api/macro/economic-calendar", "destination": "/macro/economic-calendar" },
+    { "source": "/data-api/macro/economic-calendar-countries", "destination": "/macro/economic-calendar-countries" },
+    { "source": "/data-api/macro/interest-rates", "destination": "/macro/interest-rates" },
+    { "source": "/data-api/macro/interest-rates-snapshot", "destination": "/macro/interest-rates-snapshot" },
+    { "source": "/data-api/macro/interest-rate-banks", "destination": "/macro/central-banks" },
+    { "source": "/data-api/macro/yield-curve", "destination": "/macro/treasury-yield-curve" },
+    { "source": "/data-api/macro/yield-curve-snapshot", "destination": "/macro/treasury-yield-curve-snapshot" },
+    { "source": "/data-api/macro/inflation", "destination": "/macro/cpi-pce-inflation" },
+    { "source": "/data-api/macro/inflation-snapshot", "destination": "/macro/inflation-snapshot" },
+    { "source": "/data-api/macro/inflation-series", "destination": "/macro/inflation-series" },
+    { "source": "/data-api/macro/labor", "destination": "/macro/labor-market" },
+    { "source": "/data-api/macro/labor-snapshot", "destination": "/macro/labor-market-snapshot" },
+    { "source": "/data-api/macro/labor-series", "destination": "/macro/labor-market-series" },
+    { "source": "/data-api/macro/gdp", "destination": "/macro/gdp-income" },
+    { "source": "/data-api/macro/gdp-snapshot", "destination": "/macro/gdp-snapshot" },
+    { "source": "/data-api/macro/gdp-series", "destination": "/macro/gdp-series" },
+    { "source": "/data-api/macro/gpu-prices", "destination": "/macro/gpu-rental-prices" },
+    { "source": "/data-api/macro/gpu-prices-snapshot", "destination": "/macro/gpu-prices-snapshot" },
+    { "source": "/data-api/macro/gpu-prices-series", "destination": "/macro/gpu-prices-series" },
+    { "source": "/introduction", "destination": "/pine-script/introduction" },
+    { "source": "/editor-walkthrough", "destination": "/pine-script/editor" },
+    { "source": "/pine/support", "destination": "/pine-script/support" },
+    { "source": "/pine/other-data", "destination": "/pine-script/request-security" },
+    { "source": "/pine/limits", "destination": "/pine-script/limits" },
+    { "source": "/indicators/assistant", "destination": "/pine-script/ai-assistant" },
+    { "source": "/indicators/sharing", "destination": "/pine-script/sharing" },
+    { "source": "/indicators/alerts", "destination": "/pine-script/alerts" },
+    { "source": "/javascript/overview", "destination": "/pine-script/introduction" },
+    { "source": "/essentials/inputs", "destination": "/pine-script/support#inputs" },
+    { "source": "/reference/api-limits", "destination": "/pine-script/limits" },
+    { "source": "/reference/performance", "destination": "/pine-script/limits" },
+    { "source": "/reference/gotchas", "destination": "/pine-script/support#known-differences-from-tradingview" },
+    { "source": "/reference/troubleshooting", "destination": "/pine-script/support#not-supported" },
+    { "source": "/javascript/:slug*", "destination": "/pine-script/introduction" },
+    { "source": "/essentials/:slug*", "destination": "/pine-script/support" },
+    { "source": "/plotting/:slug*", "destination": "/pine-script/support#what-the-chart-draws" },
+    { "source": "/entities/:slug*", "destination": "/pine-script/support#what-the-chart-draws" },
+    { "source": "/ta/:slug*", "destination": "/pine-script/support" },
+    { "source": "/examples/:slug*", "destination": "/pine-script/quickstart" },
+    { "source": "/reference/:slug*", "destination": "/pine-script/limits" }
+  ]
+}

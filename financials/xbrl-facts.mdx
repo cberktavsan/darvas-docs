@@ -1,0 +1,63 @@
+---
+title: "SEC EDGAR XBRL Company Facts to JSON API"
+sidebarTitle: "XBRL facts"
+description: "Query raw non-dimensional SEC EDGAR XBRL facts in the us-gaap, ifrs-full and dei taxonomies by ticker or CIK, with wildcard tag prefixes, forms and units."
+keywords: ["SEC XBRL facts API", "EDGAR companyfacts API", "us-gaap XBRL tags", "ifrs-full SEC data", "XBRL wildcard tag search", "SEC fundamentals MCP"]
+openapi: "openapi.yaml GET /financials/xbrl-facts"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint exposes raw, non-dimensional SEC EDGAR XBRL facts for one company across the `us-gaap`, `ifrs-full`, and `dei` taxonomies. Use it when standardized statements omit a footnote concept or when you want exact SEC concept tags, measurement units, calendar frames, and filing links before applying your own accounting rules.
+
+| Coverage | Details |
+| --- | --- |
+| Company lookup | `ticker` (any case; ignored when `cik` is sent) or `cik` (with or without leading zeros); includes linked predecessor CIKs |
+| Taxonomies | Optional `taxonomy`: `us-gaap`, `ifrs-full`, or `dei` |
+| Tag matching | Optional exact concept `tag` (such as `Revenues`) or trailing wildcard prefix ending in `*` (such as `LongTermDebt*`) |
+| Extra filters | Optional `unit` (`USD`, `shares`, `USD/shares`, `pure`), `form` (`10-K`, `10-Q`, comma-separated or repeated), `period_end_gte`, and `period_end_lte` |
+| Pagination | `limit` from `1` to `1000` facts per page (default `200`), sorted newest `period_end` and `filed` first; paginate with `next_page_url` |
+| MCP tool | `list_xbrl_facts` on the [data API MCP server](/mcp-server) |
+
+## Fact fields, instants and pagination
+
+Every row in `facts` preserves the SEC filing provenance alongside its accounting dates.
+
+- **Duration versus instant facts.** Flow items from income and cash flow statements populate both `period_start` and `period_end`. Balance-sheet and point-in-time disclosures set `period_start` to `null` and record the balance date in `period_end`.
+- **Wildcard concept search.** Append `*` to `tag` (for example `tag=LongTermDebt*` or `tag=OperatingLease*`) to pull every concept sharing a prefix in one query. Mid-string wildcards are rejected with `400`.
+- **Restatements and comparative rows.** A single fiscal period can appear in multiple filings (such as comparative columns in later `10-K` filings or `10-K/A` amendments). Inspect `filed`, `form`, `accession_number`, `frame` (such as `CY2026Q3I`), and `filing_url` to choose point-in-time or latest restated values.
+- **Cursor pagination.** When more rows match, `next_page_url` carries a `cursor` token that replaces all other query parameters. Passing `period_end_lte` earlier than `period_end_gte` returns `400`.
+- **Related endpoints.** For pre-built debt maturity ladders from these facts, see [`/financials/debt-schedule`](/financials/debt-schedule). For standardized financial statements, see [`/financials`](/financials/all-statements) and [`/financials/as-reported`](/financials/as-reported-statements). For dimensional segment breakdowns, see [`/financials/segments`](/financials/segments).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/financials/xbrl-facts",
+    headers=headers,
+    params={
+        "ticker": "AAPL",
+        "taxonomy": "us-gaap",
+        "tag": "LongTermDebt*",
+        "unit": "USD",
+        "form": "10-K",
+        "period_end_gte": "2024-01-01",
+        "limit": 100,
+    },
+).json()
+
+print(resp["ticker"], resp["cik"], "facts returned:", len(resp["facts"]))
+for fact in resp["facts"][:5]:
+    print(fact["period_end"], fact["tag"], fact["value"], fact["form"], "filed:", fact["filed"])
+```
+
+```bash
+# Pull all dei entity share count facts for Microsoft from 10-K and 10-Q filings
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financials/xbrl-facts?ticker=MSFT&taxonomy=dei&tag=EntityCommonStockSharesOutstanding&form=10-K,10-Q&limit=20"
+```

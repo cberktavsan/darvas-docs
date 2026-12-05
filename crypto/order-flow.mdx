@@ -1,0 +1,58 @@
+---
+title: "Crypto Order Flow, CVD & Delta Bars API"
+sidebarTitle: "Order flow & CVD"
+description: "Fetch bar-by-bar crypto buy volume, sell volume, bar delta and cumulative volume delta (CVD) across single exchanges or the Darvas composite feed."
+keywords: ["crypto order flow API", "CVD API", "crypto delta API", "aggregated order flow", "buy sell volume", "BTC-ALLUSD", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/order-flow"
+hideApiMarker: true
+---
+
+## Overview
+
+Darvas splits every recorded trade by taker side to compute `buy_volume`, `sell_volume`, `delta` (`buy_volume` minus `sell_volume`), `buy_trades`, `sell_trades`, and the intrabar `min_delta` and `max_delta`. Order flow is stored across three retention tiers so coarser frames keep deeper history without losing intrabar delta extremes: multi-bar rollups (`5m` from `1m`, `30m` from `15m`, and `4H` from `1H`) add each sub-bar's extreme to the cumulative delta of prior sub-bars inside the bucket.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` sums order flow across every trade-recorded exchange (OKX, Binance, Bybit, Hyperliquid) that lists the pair, including `ALLUSD` pairs (`BTC-ALLUSD`, `BTC-ALLUSD-SWAP`) |
+| Single exchanges | `okx` (default), `binance`, `bybit` and `hyperliquid` |
+| Retention tiers | `1m` and `5m`: 13 months; `15m` and `30m`: 37 months; `1H`, `4H` and `1D`: permanent retention (Binance and Bybit history begins 23 November 2026) |
+| Frames | `minute` x 1 (default), 5, 15, 30; `hour` x 1, 4; `day` x 1, in UTC |
+| Page size | 500 bars; pages walk back in time from `end_date`, `limit` up to 50,000 (default 5,000) |
+| MCP tool | `list_crypto_order_flow` on the [data API MCP server](/mcp-server) |
+
+## Retention tiers, aggregated flow and venue filtering
+
+Choosing a coarser frame extends lookback depth while keeping exact cumulative delta and intrabar delta extremes:
+
+- **Tiered history.** `minute` x 1 and `minute` x 5 read from 1-minute stored bars retained for 13 months. `minute` x 15 and `minute` x 30 read from 15-minute stored bars retained for 37 months. `hour` x 1, `hour` x 4, and `day` x 1 read from hourly and daily stored bars retained permanently.
+- **Aggregated order flow.** Pass `exchange=darvas` to sum base-unit buy and sell volumes and trade counts across all recorded venues for a pair, and optionally pass `venues=binance,okx` to narrow aggregation to specific venues. Sending `venues` with a single exchange returns `400`.
+- **Scope fields and pagination.** Responses for `exchange=darvas` include `constituents` (all exchanges the pair combines) and `venues` (the filtered subset, or `null` when all constituents are included). Both fields are omitted for single-exchange requests. Each page lists its bars oldest first; follow `next_page_url` to page backward to `start_date`.
+- **Related endpoints.** Need volume and trade counts broken down at every price level inside each bar? Use [`/crypto/footprint`](/crypto/footprint-charts). For raw executions, see [`/crypto/trades`](/crypto/trades). For high-notional whale sweeps, see [`/crypto/large-trades`](/crypto/large-trades).
+
+## Examples
+
+```bash
+# Aggregated 15-minute order flow for BTC perpetuals across Binance, Bybit and OKX
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/order-flow?ticker=BTC-USDT-SWAP&exchange=darvas&venues=binance,bybit,okx&interval=minute&interval_multiplier=15&start_date=2026-11-25"
+```
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/order-flow",
+    headers=headers,
+    params={
+        "ticker": "BTC-ALLUSD-SWAP",
+        "exchange": "darvas",
+        "interval": "hour",
+        "interval_multiplier": 1,
+        "start_date": "2026-11-24",
+    },
+).json()
+for bar in resp["order_flow"][-3:]:
+    print(bar["time"], bar["delta"], bar["buy_trades"], bar["sell_trades"], bar["min_delta"], bar["max_delta"])
+```

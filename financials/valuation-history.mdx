@@ -1,0 +1,47 @@
+---
+title: "Historical P/E & EV/EBITDA Valuation API"
+sidebarTitle: "Valuation history"
+description: "Get a US stock's daily, weekly or monthly market cap, enterprise value, P/E, P/S, P/B, EV/EBITDA and yields on the trailing year it had filed by each day."
+keywords: ["historical PE ratio API", "valuation multiples history", "point-in-time fundamentals", "EV/EBITDA history"]
+openapi: "openapi.yaml GET /valuation/history"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns a US stock's market capitalization, enterprise value and valuation multiples on every trading day, or the last of each week or month, oldest first, 250 rows a page. Each day rests on the trailing twelve months the company had filed by that day, so a restatement filed later never changes an earlier day and the series has no look-ahead. Every row names the filing it rests on and how old its period is.
+
+Without dates the answer covers the last 365 days; one request spans up to 40 years.
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | US listings with daily closes and standardized SEC statements |
+| Multiples | P/E, P/S, P/B, P/FCF, EV/revenue, EV/EBITDA, EV/EBIT, earnings, free cash flow and dividend yields |
+| Sampling | `day`, `week` or `month`; 250 rows a page with `next_page_url` |
+| Nulls | A multiple over a loss or a missing input is `null` with its cause in `null_reasons` |
+| MCP tool | `list_valuation_history` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/valuation/history",
+    headers=headers,
+    params={
+        "ticker": "AAPL",
+        "interval": "month",
+        "start_date": "2016-01-01",
+    },
+).json()
+for day in answer["valuation_history"]:
+    print(day["date"], day["price_to_earnings_ratio"], day["ev_to_ebitda_ratio"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/valuation/history?ticker=AAPL&interval=month&start_date=2016-01-01"
+```

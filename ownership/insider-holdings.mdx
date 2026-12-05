@@ -1,0 +1,71 @@
+---
+title: "Corporate Insider Ownership & Holdings API"
+sidebarTitle: "Insider holdings"
+description: "Query what officers, directors and 10% owners hold, from SEC Form 3 initial statements and Form 5 annual statements since 2006, by ticker or CIK."
+keywords: ["Form 3", "Form 5", "insider holdings"]
+openapi: "openapi.yaml GET /insider-ownership"
+hideApiMarker: true
+---
+
+## Overview
+
+One row per holding reported on Form 3, the initial statement an insider files on taking a role, or Form 5, the annual statement of ownership. Holdings are point-in-time snapshots, returned newest filing first.
+
+| Coverage | Details |
+| --- | --- |
+| History | Since January 2006 |
+| Updated | Within about a minute of SEC acceptance |
+| Forms | 3, 3/A, 5, 5/A |
+| Page size | 100 rows per page; `limit` counts across pages, up to 10,000 |
+| MCP tool | `list_insider_ownership` on the [data API MCP server](/mcp-server) |
+
+Use this endpoint for point-in-time positions disclosed when an insider joins or files an annual summary. For open-market buys, sales, grants, and option exercises, use [Insider Trades](/ownership/insider-trading).
+
+## Parameters
+
+Narrow holdings by company, insider name, form type, or SEC filing date.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `ticker` | string | Issuer ticker symbol, case-insensitive. |
+| `cik` | string | Issuer SEC CIK. Takes precedence when both `ticker` and `cik` are sent. |
+| `name` | string | Case-insensitive substring match against reporting owner names. |
+| `form_type` | string | Filter to one form: `3`, `3/A`, `5`, or `5/A`. |
+| `filing_date` | string | Exact SEC filing date in `YYYY-MM-DD` format. |
+| `filing_date_gte`, `filing_date_lte`, `filing_date_gt`, `filing_date_lt` | string | Inclusive or exclusive ISO date range bounds on `filing_date`. |
+| `limit` | integer | Maximum rows returned across pages, up to 10,000. |
+| `cursor` | string | Pagination token returned in `next_cursor` to fetch the next page. |
+
+## Response fields
+
+Each item in `insider_ownership` joins one holding row with its filing metadata, reporting owners, and footnotes.
+
+| Field | Description |
+| --- | --- |
+| `ticker`, `issuer`, `issuer_cik` | Resolved ticker, company name as filed, and issuer CIK. |
+| `name`, `title`, `owner_cik`, `reporting_owners` | First reporting owner's name, role title, CIK, and the full owner list on joint filings. |
+| `is_board_director`, `is_officer`, `is_ten_percent_owner` | Boolean flags describing the first owner's relationship to the issuer. |
+| `form_type`, `filing_date`, `as_of_date`, `accession_number`, `filing_url` | SEC form code, acceptance date, statement date, accession number, and EDGAR index link. |
+| `holding_type`, `security_title`, `shares_owned`, `is_derivative` | `common` for non-derivative shares or `derivative` for options, units, and warrants, plus title and share count. |
+| `direct_or_indirect`, `nature_of_ownership` | `D` for direct ownership or `I` for indirect holdings, along with the holding vehicle such as a trust. |
+| `conversion_or_exercise_price`, `exercise_date`, `expiration_date`, `underlying_security_title`, `underlying_security_shares` | Populated on derivative holdings to describe conversion terms and underlying shares. |
+| `footnotes` | Array of footnotes attached to the holding with their text. |
+
+## Examples
+
+Fetch initial Form 3 insider holdings for a company and inspect share counts and ownership type.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+holdings = requests.get(
+    "https://api.darvas.app/v1/insider-ownership",
+    headers=headers,
+    params={"ticker": "TSLA", "form_type": "3", "limit": 20},
+).json()["insider_ownership"]
+
+for holding in holdings:
+    print(holding["filing_date"], holding["name"], holding["holding_type"], holding["shares_owned"])
+```

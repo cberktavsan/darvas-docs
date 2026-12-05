@@ -1,0 +1,19 @@
+---
+title: "ETF & Mutual Fund Holdings Coverage Tickers"
+sidebarTitle: "Fund tickers"
+description: "List every fund and ETF share class ticker with an SEC Form N-PORT report in the last 15 months, the tickers the ETF and fund holdings endpoint answers for."
+noindex: true
+openapi: "openapi.yaml GET /index-funds/tickers"
+hideApiMarker: true
+---
+
+## Overview
+
+The share class tickers [Index Fund Holdings](/ownership/etf-fund-holdings) answers for, from SEC's list of fund tickers, for funds with an N-PORT report in the last 15 months.
+
+**MCP tool:** `list_index_fund_tickers` on the [data API MCP server](/mcp-server).
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/index-funds/tickers"
+```

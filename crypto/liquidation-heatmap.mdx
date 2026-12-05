@@ -1,0 +1,60 @@
+---
+title: "Bitcoin & Crypto Liquidation Heatmap Data API"
+sidebarTitle: "Liquidation heatmap"
+description: "Estimate concentrated crypto perpetual liquidation price levels and leverage clusters to map liquidation cascades across BTC, ETH and altcoins."
+keywords: ["liquidation levels API", "liquidation map data", "leveraged position liquidation estimate", "long short liquidation clusters", "BTC liquidation levels", "OKX perpetual liquidations", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/liquidations/heatmap"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint estimates where leveraged positions of an OKX perpetual swap would be liquidated. For each bar of the lookback, Darvas takes the open interest the bar added, its long/short and top-trader ratios, taker volume and funding, spreads that exposure over the usual leverage levels, decays it with time and sweeps it when price trades through. The liquidations OKX reported calibrate the estimate. The answer is a model of positioning, not orders resting in the book.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | OKX perpetual swaps such as `BTC-USDT-SWAP` (default) and `ETH-USDT-SWAP` |
+| Bar sizes | `interval`: `5m`, `15m`, `30m`, `1H` (default), `4H` and `1D` |
+| Lookback | `lookback_bars` from `30` to `500` of the newest bars (default `180`) |
+| Bands | `price_bucket_percent` from `0.02` to `2` percent of the last price (default `0.25`) |
+| Filters | `threshold` from `0` to `100` (default `15`); `leverage_sensitivity` from `0.25` to `3` (default `1`) |
+| Cell cap | 20,000 cells, newest kept; `limited` is `true` when capped |
+| MCP tool | `get_crypto_liquidation_heatmap` on the [data API MCP server](/mcp-server) |
+
+## Reading the estimate
+
+- **Coverage.** `coverage` says what backs the estimate: `calibrated` with reported liquidations, `estimated` with open interest, `fallback` with candles alone. `inputs` counts the points of each series used (`open_interest_points`, `long_short_points`, `top_trader_points`, `taker_volume_points`, `funding_points`) and the `liquidation_events` reported in the window. A series Darvas cannot read counts `0`, and the estimate continues without it.
+- **Bands.** Every band carries `price_low`, `price_high`, `long_usd` and `short_usd` (estimated positions liquidated there), `event_usd` (reported liquidations that calibrate it) and `total_usd`, the three together. `score` is `total_usd` against the heatmap's largest band on a log scale from 0 to 1, and `confidence` (`low`, `medium`, `high`) says how well reported liquidations back it.
+- **Threshold.** `threshold` is in percent of `score`: `threshold=25` keeps bands with a `score` of at least 0.25, and values above 95 act as 95. `leverage_sensitivity` above `1` weights the higher leverage levels, whose liquidations sit closer to price.
+- **Nearest levels.** `levels` lists up to 25 bands of the newest bar, the most `total_usd` first, with `side` (`below_price`, where long liquidations wait, or `above_price`, where short ones do) and `distance_percent`, the band's middle against `last_price`.
+- **Cells.** `cells` holds every bar's bands that pass `threshold`, oldest bar first, with `time`, `time_milliseconds` and `end_time_milliseconds`. `bucket_size` is each band's height in price and `max_usd` the largest band's total.
+
+When Darvas holds no candles of the perpetual, the answer is `404`; other tickers, such as spot pairs, return `400`. For the liquidation fills OKX reported, see [`/crypto/liquidations`](/crypto/liquidations). For open interest and funding history, see [`/crypto/derivatives`](/crypto/derivatives). For resting book liquidity, see [`/crypto/order-book/heatmap`](/crypto/order-book-heatmap).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+heat = requests.get(
+    "https://api.darvas.app/v1/crypto/liquidations/heatmap",
+    headers=headers,
+    params={"ticker": "BTC-USDT-SWAP", "interval": "1H", "lookback_bars": 240},
+).json()
+
+print("Coverage:", heat["coverage"], "Last price:", heat["last_price"], "Inputs:", heat["inputs"])
+below = [lv for lv in heat["levels"] if lv["side"] == "below_price"]
+above = [lv for lv in heat["levels"] if lv["side"] == "above_price"]
+nearest_long = max(below, key=lambda lv: lv["distance_percent"], default=None)
+nearest_short = min(above, key=lambda lv: lv["distance_percent"], default=None)
+print("Nearest long cluster:", nearest_long)
+print("Nearest short cluster:", nearest_short)
+```
+
+```bash
+# ETH perpetual on 4-hour bars, 0.1 percent bands, strong cells only
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/liquidations/heatmap?ticker=ETH-USDT-SWAP&interval=4H&lookback_bars=240&price_bucket_percent=0.1&threshold=25"
+```

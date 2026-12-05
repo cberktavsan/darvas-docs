@@ -1,0 +1,19 @@
+---
+title: "SEC 13F Institutional Holdings Tickers API"
+sidebarTitle: "13F tickers"
+description: "List every equity ticker with quarterly SEC Form 13F institutional ownership records so you can check symbol coverage before querying holders."
+noindex: true
+openapi: "openapi.yaml GET /institutional-holdings/tickers"
+hideApiMarker: true
+---
+
+## Overview
+
+The tickers [Institutional Holdings](/ownership/13f-institutional-holdings) answers for, sorted. A security appears once its CUSIP has a US ticker; options, bonds and some funds have no ticker and are left out.
+
+**MCP tool:** `list_institutional_tickers` on the [data API MCP server](/mcp-server).
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/institutional-holdings/tickers"
+```

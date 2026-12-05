@@ -1,0 +1,47 @@
+---
+title: "Crypto Options Max Pain, GEX & IV Surface API"
+sidebarTitle: "Options analytics"
+description: "Merge Deribit, OKX and Bybit option chains of a coin into max pain, dealer gamma exposure with flip and walls, put/call ratios, skew and an IV surface by delta."
+keywords: ["bitcoin max pain API", "crypto GEX API", "gamma exposure", "options skew API", "IV surface crypto"]
+openapi: "openapi.yaml GET /crypto/derivatives/options-analytics"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint merges the Deribit, OKX and Bybit option chains of one coin. `summary` gives open interest and put/call ratios with dealer gamma exposure per 1% move, the gamma flip price, the call and put walls, and vanna and charm exposure. `max_pain` gives the focus expiry's max pain strike with its payout curve, `expiries` the same per expiry with delta skew, and `gex_by_strike` gamma exposure by strike.
+
+`term_structure` gives each expiry's ATM implied volatility with its slope from 7 to 90 days, and `vol_surface` a constant-maturity surface at 7, 14, 30, 60, 90 and 180 days by delta (10 and 25 delta puts and calls and ATM).
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `deribit`, `okx` and `bybit` |
+| Coins | BTC, ETH and any coin a venue lists options on |
+| Strikes | `gex_by_strike` within `strike_range_pct` of spot; 30 by default |
+| Units | GEX in US dollars per 1% move, IV in annualized percent, skew in vol points |
+| MCP tool | `get_crypto_options_analytics` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/derivatives/options-analytics",
+    headers=headers,
+    params={
+        "underlying": "BTC",
+        "strike_range_pct": 20,
+    },
+).json()
+summary = answer["summary"]
+print(summary["net_gex_usd_per_1pct_move"], summary["gamma_flip_price_usd"], summary["put_call_oi_ratio"])
+print(answer["max_pain"]["max_pain_strike_usd"], answer["term_structure"]["regime"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/derivatives/options-analytics?underlying=BTC&strike_range_pct=20"
+```

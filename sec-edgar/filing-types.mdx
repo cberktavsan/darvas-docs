@@ -1,0 +1,52 @@
+---
+title: "SEC EDGAR Form Types Directory API Reference"
+sidebarTitle: "Filing types"
+description: "List every SEC EDGAR form type code indexed by Darvas, from 10-K, 10-Q and 8-K to 20-F, S-1, DEF 14A, Form 4, 13F-HR and Schedule 13D/13G forms."
+noindex: true
+keywords: ["SEC form types", "EDGAR form types list", "10-K/A amendment", "S-1 filings", "SEC filing_type values", "MCP SEC filings", "AI agent SEC forms"]
+openapi: "openapi.yaml GET /filings/types"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the distinct SEC form types among the filings Darvas holds, as SEC writes them: annual and quarterly reports, current reports, registration statements, proxies, ownership forms and their amendments, such as `10-K/A`. Each value works as `filing_type` on [SEC Filings](/sec-edgar/filings).
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `filing_types`, sorted alphabetically |
+| Forms | Every form type present in the stored filings since 1994 |
+| Size | One response, up to 2,000 form types |
+| Parameters | None |
+| MCP tool | `list_filing_types` on the [data API MCP server](/mcp-server) |
+
+## Usage
+
+Pass one or more values as `filing_type` on `/filings`, repeated or comma-separated: `filing_type=10-K,10-K/A`. An amendment is its own form type, so add the `/A` form to include amended reports. To read a filing's sections, see [Filing Items](/sec-edgar/filing-items); for 8-K filings by the events they report, see [8-K Events](/sec-edgar/8k-events) and its [event types](/sec-edgar/8k-event-types).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1"
+
+types = requests.get(f"{base}/filings/types", headers=headers).json()["filing_types"]
+annual = [t for t in types if t.startswith("10-K")]
+print(len(types), "form types; 10-K family:", annual)
+
+filings = requests.get(
+    f"{base}/filings",
+    headers=headers,
+    params={"ticker": "AAPL", "filing_type": ",".join(annual), "limit": 10},
+).json()["filings"]
+for filing in filings:
+    print(filing["filing_date"], filing["filing_type"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/types"
+```

@@ -1,0 +1,75 @@
+---
+title: "Company Dossier API: All-in-One Equity Brief"
+sidebarTitle: "Company dossier"
+description: "Fetch a US stock's SEC profile, latest price, technicals, TTM valuation, earnings, Form 4 trades, 13F holders and 8-K events in one API request by ticker."
+keywords: ["company dossier API", "stock research API", "company overview API", "equity research data API", "stock fundamentals and technicals", "MCP stock research tool", "AI agent company data"]
+openapi: "openapi.yaml GET /company/dossier"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns what Darvas holds about one US stock in a single `dossier` object: the SEC company profile, the latest share price, daily technical indicators, trailing twelve month (TTM) valuation and ratios, and the newest earnings, insider trades, 13F positions and 8-K events. Darvas reads the eight sections in parallel, so a research script or an AI agent gets a full first look at a company in one request instead of eight.
+
+| Coverage | Details |
+| --- | --- |
+| Companies | US stocks with an SEC profile, stored prices or stored financial metrics |
+| Identifier | `ticker`, in any case; a request without it returns `400` |
+| Sections | `profile`, `price`, `technicals`, `valuation`, `latest_earnings`, `recent_insider_trades`, `top_institutions`, `recent_events` |
+| Missing data | A section without data is `null` (objects) or `[]` (lists); `404` only when `profile`, `price`, `technicals` and `valuation` are all empty |
+| MCP tool | `get_company_dossier` on the [data API MCP server](/mcp-server) |
+
+## Sections
+
+Each section carries the same fields as the endpoint it comes from, so code written for that endpoint reads the section unchanged.
+
+| Section | Contents | Full endpoint |
+| --- | --- | --- |
+| `profile` | Name, CIK, SIC industry, exchange, fiscal year end and ticker history | [Company Facts](/companies/profile) |
+| `price` | Latest `price`, `day_change`, `day_change_percent` and trade `time` | [Stock Price Snapshot](/stocks/price-snapshot) |
+| `technicals` | Daily SMA 20/50/200, EMA 12/26, RSI-14, MACD, Bollinger Bands, ATR-14, 52-week range and returns | [Stock Technical Indicators](/stocks/technical-indicators) |
+| `valuation` | Newest TTM snapshot: market cap, P/E, EV/EBITDA, margins, returns on capital, growth and leverage | [Financial Metrics Snapshot](/financials/metrics-snapshot) |
+| `latest_earnings` | Up to 3 newest earnings filings, 8-K releases and 10-Q or 10-K reports | [Earnings](/earnings/releases) |
+| `recent_insider_trades` | Up to 5 newest Form 4 and Form 5 transactions | [Insider Trades](/ownership/insider-trading) |
+| `top_institutions` | Up to 5 largest positions by value from managers' newest Form 13F reports | [13F Institutional Holdings](/ownership/13f-institutional-holdings) |
+| `recent_events` | Up to 5 newest 8-K filings with their event types and item numbers | [8-K Events](/sec-edgar/8k-events) |
+
+## When to use it
+
+Start with the dossier when a question names one company and you do not yet know which dataset answers it, such as "how does NVDA look right now?". Then call the full endpoint of a section for more rows: the dossier caps earnings at 3 and the insider, 13F and 8-K lists at 5, and its technicals are always daily. To compare several companies, use [Peer Comparison](/financials/peer-comparison); for the filing list itself, use [SEC Filings](/sec-edgar/filings).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/company/dossier",
+    headers=headers,
+    params={"ticker": "NVDA"},
+)
+answer.raise_for_status()
+dossier = answer.json()["dossier"]
+
+profile = dossier["profile"] or {}
+price = dossier["price"] or {}
+technicals = dossier["technicals"] or {}
+valuation = dossier["valuation"] or {}
+
+print(profile.get("name"), profile.get("sic_industry"))
+print("Price:", price.get("price"), "Day change %:", price.get("day_change_percent"))
+print("RSI-14:", technicals.get("rsi_14"), "SMA 200:", technicals.get("sma_200"))
+print("P/E:", valuation.get("price_to_earnings_ratio"), "Net margin:", valuation.get("net_margin"))
+
+for trade in dossier["recent_insider_trades"]:
+    print(trade["transaction_date"], trade["name"], trade["transaction_type"], trade["transaction_shares"])
+for event in dossier["recent_events"]:
+    print(event["filing_date"], event["form_type"], event["events"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/company/dossier?ticker=AAPL"
+```

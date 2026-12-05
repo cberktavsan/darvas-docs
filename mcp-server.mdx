@@ -1,0 +1,385 @@
+---
+title: "Financial Data MCP Server for AI Agents"
+sidebarTitle: "MCP server"
+description: "Connect Claude, ChatGPT, Codex, Cursor or VS Code to api.darvas.app/mcp with an API key or OAuth 2.1 for Code Mode and 164 financial, SEC and crypto tools."
+keywords: ["MCP", "Model Context Protocol", "MCP 2026-07-28", "Code Mode MCP", "OAuth 2.1 MCP", "data:read", "Claude MCP", "Codex MCP", "Cursor MCP", "VS Code MCP", "Windsurf MCP", "Devin MCP", "stock data MCP", "financial data MCP"]
+---
+
+Export your key as `DARVAS_API_KEY` and add the server to your client.
+
+<CodeGroup>
+```bash Claude Code
+claude mcp add darvas \
+  --transport http --scope user \
+  https://api.darvas.app/mcp \
+  -H "X-API-KEY: $DARVAS_API_KEY"
+```
+
+```toml Codex
+[mcp_servers.darvas]
+url = "https://api.darvas.app/mcp"
+env_http_headers = { "X-API-KEY" = "DARVAS_API_KEY" }
+```
+
+```json Cursor
+{
+  "mcpServers": {
+    "darvas": {
+      "url": "https://api.darvas.app/mcp",
+      "headers": { "X-API-KEY": "${env:DARVAS_API_KEY}" }
+    }
+  }
+}
+```
+
+```json VS Code
+{
+  "mcpServers": {
+    "darvas": {
+      "type": "http",
+      "url": "https://api.darvas.app/mcp",
+      "headers": { "X-API-KEY": "${DARVAS_API_KEY}" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+</CodeGroup>
+
+Codex reads `~/.codex/config.toml`, Cursor `~/.cursor/mcp.json` and VS Code `.mcp.json` at the workspace root. Claude.ai and ChatGPT connect without a key through [OAuth](#sign-in-with-oauth).
+
+The server exposes 164 tools, one for each read and search endpoint of the REST API, and runs JavaScript workflows in [Code Mode](/code-mode). A tool is named after its operation in snake case, such as `list_income_statements`, and takes that endpoint's parameters. The 4 webhook operations stay REST only.
+
+| Setting | Value |
+| --- | --- |
+| URL | `https://api.darvas.app/mcp` (Code Mode at `https://api.darvas.app/mcp?mode=code`) |
+| Transport | Streamable HTTP: one JSON-RPC 2.0 message per `POST`, one JSON answer, no sessions |
+| Authentication | Your `dvk_` API key in `X-API-KEY` or `Authorization: Bearer`, or an OAuth 2.1 access token with the `data:read` scope in `Authorization: Bearer` |
+| Protocol versions | `2026-07-28` (`server/discover`), with fallback to `2025-11-25`, `2025-06-18` and `2025-03-26` (`initialize`) |
+| Server | `darvas-data` (`Darvas API`), version `2.1.0` |
+| Tools listed | 10 by default (`?mode=progressive`), 3 in [Code Mode](/code-mode) (`?mode=code`), all 164 with `?mode=full` |
+
+`https://api.darvas.app/v1/mcp` and `https://darvas.app/api/data/v1/mcp` reach the same server and accept the same query parameters. Connect an OAuth client to `https://api.darvas.app/mcp`, the URL that the server's OAuth metadata names.
+
+## Which Darvas MCP server to use
+
+| Server | URL | Sign-in | Use it for |
+| --- | --- | --- | --- |
+| Darvas API | `https://api.darvas.app/mcp` | API key in a header, or OAuth 2.1 with `data:read` | Agents that read financial data: Claude.ai, ChatGPT, Claude Code, Codex, Cursor, VS Code, Windsurf, Devin. Add `?mode=code` for [Code Mode](/code-mode). |
+| Docs search | `https://docs.darvas.app/mcp` | None | Agents that search and read these docs. See [AI agents](/ai-agents). |
+| Darvas Terminal | `https://darvas.app/mcp` | OAuth 2.1 with PKCE, CIMD and dynamic client registration | Clients that connect by sign-in, such as Claude.ai, ChatGPT and Glama. Lists `search`, `execute`, `whoami` and 7 direct read tools by default (`?mode=code` for `search`, `execute` and `whoami`; `?mode=full` or `?codemode=false` for every MCP operation). Reads your Darvas account and alerts for `0` credits on every plan (Free `15` RPM, Pro `60` RPM, Max `180` RPM, Ultra `360` RPM) and never places exchange orders. See [Terminal MCP](/terminal-mcp). |
+
+Both servers accept OAuth sign-in from clients such as Claude.ai and ChatGPT. A sign-in to `https://api.darvas.app/mcp` grants `data:read` for financial data, and a sign-in to `https://darvas.app/mcp` grants `darvas:read` for your Darvas account. A token works only at the server it was issued for.
+
+## Tool lists
+
+`tools/list` answers 10 tools by default (`?mode=progressive`), so a short list keeps the agent's context small: 8 flagship tools plus `search_data_tools` and `call_data_tool`. Connect with `?mode=code` to shrink `tools/list` further to 3 tools (`search`, `execute` and `whoami`, 5,567 bytes) for QuickJS sandbox workflows. Every tool in the 164-tool catalog and all 3 Code Mode tools stay callable by name in `tools/call`, whatever the list shows. [Code Mode](/code-mode#measured-token-cost) compares the bytes and tokens of each list.
+
+| URL | `tools/list` answers |
+| --- | --- |
+| `https://api.darvas.app/mcp?mode=code` or `?codemode=true` | `search`, `execute` and `whoami` (5,567 bytes; see [Code Mode MCP](/code-mode)) |
+| `https://api.darvas.app/mcp` or `?mode=progressive` | `get_company_dossier`, `compare_financial_peers`, `get_price_snapshot`, `get_financial_metrics_snapshot`, `search_documents`, `get_crypto_market_context`, `get_crypto_derivatives_snapshot`, `list_economic_calendar`, `search_data_tools` and `call_data_tool` |
+| `?mode=full` or `?codemode=false` | All 164 tools; add `&output_schema=true` to attach JSON Schema `outputSchema` to every direct tool |
+| `?toolsets=crypto,macro` | The tools of the domains named |
+
+The domains are `equities`, `financials`, `filings`, `ownership`, `crypto`, `defi`, `macro`, `prediction` and `tokenized`. `toolsets` also takes the aliases `sec` (filings, financials, equities and ownership), `stocks` (equities and financials), `company` (equities, financials and filings), `derivatives` (crypto) and `all`. When both are sent, `toolsets` wins over `mode`. A client can also send `mode`, `toolsets` or `output_schema` as `tools/list` params.
+
+In MCP `2026-07-28`, `server/discover`, `tools/list`, `resources/list`, `resources/templates/list`, `resources/read` and `prompts/list` carry `resultType: "complete"`, `ttlMs: 3600000`, `cacheScope: "public"` and `_meta["app.darvas/catalogVersion"]` so stateless clients can cache lists safely across deploys.
+
+`search_data_tools` finds tools by `query` keywords, by `domain`, or by up to 6 exact `names`, and answers ranked matches with their input schemas within an 8 KB budget; `limit` takes 1 to 25. `call_data_tool` runs any tool by `name` with its `arguments`, for clients that call only the tools they listed. For scripted spec search and multi-read joins inside QuickJS, use [Code Mode](/code-mode) (`?mode=code`).
+
+## Response shaping
+
+Two extra arguments cut the tokens an answer costs, on any tool and on `call_data_tool`:
+
+| Argument | Values |
+| --- | --- |
+| `response_format` | `json` (the default), `compact`, which drops null and empty values, or `tsv`, which answers the rows as tab-separated text |
+| `fields` | Up to 100 field names to keep, such as `["report_period", "revenue", "net_income"]` |
+
+`result.structuredContent` holds the JSON answer. `result.content[0].text` holds the same JSON when it is 1 KiB or less, and a one-line summary of the rows, pages and credits when it is longer. With `tsv`, `content[0].text` holds the table and there is no `structuredContent`. `result._meta` carries `credits_used`, `quota_remaining` and `rate_limit_per_minute` when the endpoint sends them.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_income_statements","arguments":{"ticker":"NVDA","period":"annual","limit":4,"response_format":"tsv","fields":["report_period","revenue","net_income"]}}}
+```
+
+## Errors an agent can fix
+
+`result.isError` is `true` when a call failed, and the answer says how to fix it:
+
+- An unknown tool name answers `did_you_mean` with the closest tool names.
+- Arguments that do not match the tool's input schema answer up to 6 issues, each with the field and, where one is close, a `did_you_mean` value.
+- An endpoint error answers the REST error JSON with `retryable`, `true` for `429` and `5xx`, and hints such as a closer ticker, series, exchange or screener metric.
+
+## Catalog resources
+
+Four resources hold reference tables an agent can read with `resources/read` and their `uri`. They cost 0 credits. `resources/templates/list` answers an empty list.
+
+| URI | What it holds |
+| --- | --- |
+| `darvas://catalog/tools` | Every tool grouped by domain, with the flagship tools and the toolset aliases |
+| `darvas://catalog/macro-series` | Central bank codes, Treasury yield curve tenors, and the CPI and PCE, labor, GDP and GPU rental series IDs |
+| `darvas://catalog/crypto-metrics` | Crypto screener metric IDs, categories, operators, timeframes, universes and market types |
+| `darvas://catalog/exchanges` | Crypto candle and order flow exchanges, equity markets, prediction market venues and tokenized stock venues |
+
+## Analyst prompts
+
+`prompts/list` answers six prompt templates, and `prompts/get` fills one with its arguments. Each tells the agent which tools to call and in what order.
+
+| Prompt | Arguments | What it plans |
+| --- | --- | --- |
+| `stock_deep_dive` | `ticker`, optional `peers` | A fundamental, valuation, peer, ownership and SEC filing review of a company |
+| `crypto_trade_setup` | `ticker`, optional `exchange` | Multi-venue context, order flow, volume profile, derivatives skew, liquidation levels and macro catalysts |
+| `earnings_preview` | `ticker` | Past earnings, KPIs, management guidance, non-GAAP adjustments and insider activity before a report |
+| `insider_whale_scan` | optional `ticker` and `min_value` | Form 4 trades, Form 144 notices, 13F positions, 13D activists, short volume and fails to deliver |
+| `macro_regime_check` | optional `horizon` | Central bank rates, yield curve spreads, inflation, labor, GDP, the economic calendar and crypto ETF flows |
+| `defi_yield_audit` | optional `chain` and `protocol` | Protocol TVL, base and reward APY, stablecoin flows and DEX liquidity |
+
+## Credits and rate limits
+
+- Every message, `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`, `resources/*` and `prompts/*` alike, counts as one request against your account's per-minute [rate limit](/authentication#rate-limits-concurrency-and-headers) (`1,200` RPM on Pro, `3,600` RPM on Max, `6,000` RPM on Ultra). A message over the per-minute limit answers HTTP `429` with JSON-RPC error `-32000` and `Retry-After`.
+- In-flight concurrency limits apply across REST and Darvas API MCP (`4` concurrent on Pro, `10` on Max, `20` on Ultra). Exceeding your concurrency cap returns HTTP `429` with `CONCURRENCY_LIMIT` and `Retry-After: 1`; temporary platform-wide saturation returns HTTP `503` with `BUSY` and `Retry-After: 1`.
+- Billing is call-based: **`1 credit = 1 successful call`** (up to `1,000` rows per page, with no endpoint multipliers), matching REST. Inside [Code Mode](/code-mode) `execute`, each inner read that returns data costs `1 credit`, and every `tools/call` result reports `operation_calls` in `_meta`. Empty responses, errors, FINRA `/short-volume`, `tools/list`, `search_data_tools`, Code Mode `search` and `whoami`, resources, prompts and Terminal MCP at `https://darvas.app/mcp` cost **`0` credits**.
+- A direct `tools/call` answer carries the endpoint's `X-RateLimit-*`, `X-Quota-*`, `X-Credits-Used` and `Retry-After` headers.
+- 55 tools take a `cursor`. Pass only the `cursor` value of an answer's `next_page_url`, such as `new URL(next_page_url).searchParams.get("cursor")`, never the whole URL. See [Pagination](/pagination#pagination-on-the-mcp-server).
+
+## Transport rules
+
+| Request | Answer |
+| --- | --- |
+| `POST` with `MCP-Protocol-Version: 2026-07-28` | Stateless MCP `2026-07-28`: requires matching `Mcp-Method`, `Mcp-Name` on `tools/call`, `prompts/get` and `resources/read`, and `params._meta` (`io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities`). Header or body mismatches return HTTP `400` with JSON-RPC `-32020`. |
+| `POST` with `2025-11-25`, `2025-06-18` or `2025-03-26` (or no `MCP-Protocol-Version`) | Standard Streamable HTTP fallback supporting `initialize`, `ping` and `202` on notifications. |
+| `GET` or `DELETE` | `401` with the sign-in challenge without a credential. `405` with `Allow: POST` with a valid one; the server opens no stream and holds no session. |
+| `OPTIONS` | `204` with `Allow: POST, OPTIONS` and CORS headers for allowlisted browser origins (`darvas.app`, `chatgpt.com`, `claude.ai`, `claude.com`) |
+| A `Host` or browser `Origin` that is not allowed | `403` with JSON-RPC `-32600`, on every method, before the server reads a credential |
+| A `Content-Type` other than `application/json` | `415` |
+| A body over 64 KiB (65,536 bytes) | `413` |
+| A missing, unknown, expired or revoked key or token | `401` with `UNAUTHORIZED` and the `WWW-Authenticate` challenge in [Sign in with OAuth](#sign-in-with-oauth) |
+| A token without `data:read` | `403` with `INSUFFICIENT_SCOPE` and `WWW-Authenticate: Bearer error="insufficient_scope", ...` |
+| A notification (a message without `id`, such as `notifications/initialized`) | `202` with no body in `2025-*` mode; HTTP `400` with JSON-RPC `-32600` in `2026-07-28` mode |
+| A missing resource URI in `resources/read` | JSON-RPC `-32602` in `2026-07-28` mode (`-32002` in `2025-*` mode) |
+| A batch or a body that is not one JSON-RPC 2.0 request | JSON-RPC error `-32600` |
+
+The server keeps no session, so a client can send `server/discover`, `tools/list` or `tools/call` directly without `initialize` first. Responses echo `MCP-Protocol-Version` and set `Cache-Control: no-store`.
+
+## Sign in with OAuth
+
+An MCP client can sign in to your Darvas account instead of sending an API key. A call with the token bills your account's plan credits and counts against its rate limit, as a call with one of its API keys does. On Darvas Free, `whoami` answers and every data read fails with the `PLAN_REQUIRED` error.
+
+| Setting | Value |
+| --- | --- |
+| Resource | `https://api.darvas.app/mcp` |
+| Protected resource metadata (RFC 9728) | `https://api.darvas.app/.well-known/oauth-protected-resource/mcp`. The `401` challenge names the same document at `https://darvas.app/.well-known/oauth-protected-resource/api/data/v1/mcp`. |
+| Authorization server | `https://darvas.app`, with OAuth 2.1, PKCE `S256` and an RFC 8707 `resource` |
+| Scope | `data:read`. A grant for this server holds only `data:read` and `offline_access`. |
+| Access token | `Authorization: Bearer dmat_...`, valid for 1 hour. A `dmrt_` refresh token lasts 30 days. |
+
+The client finds every endpoint from the `401` challenge, and it identifies itself with a Client ID Metadata Document or with dynamic registration. The [Terminal MCP](/terminal-mcp#oauth-discovery-and-client-identity) page describes the endpoints, the client checks and the consent screen, which both servers share. A token issued for `https://darvas.app/mcp` is refused here, and a token issued here is refused there.
+
+To connect Claude.ai or ChatGPT, add a custom connector with the server URL `https://api.darvas.app/mcp`, then sign in to Darvas and approve the client. In Claude Code, add the server without a header and run `/mcp` to sign in:
+
+```bash
+claude mcp add --transport http --scope user darvas https://api.darvas.app/mcp
+```
+
+In Codex, add the server to `~/.codex/config.toml` without `env_http_headers`, then run `codex mcp login darvas`:
+
+```toml
+[mcp_servers.darvas]
+url = "https://api.darvas.app/mcp"
+```
+
+| HTTP status | `WWW-Authenticate` | When |
+| --- | --- | --- |
+| `401` | `Bearer resource_metadata="...", scope="data:read"` | The request has no API key and no token. `GET` and `DELETE` get the same answer. |
+| `401` | `Bearer error="invalid_token", ...` | The key or the token is unknown, expired or revoked, or the token was issued for another server. |
+| `401` | `Bearer error="invalid_token", ...` | A `dmat_` access token came in `X-API-KEY`. Send it as `Authorization: Bearer dmat_...` instead. |
+| `403` | `Bearer error="insufficient_scope", ...` | The token is valid here but lacks `data:read`. |
+| `503` | None, with `Retry-After: 300` | Darvas has turned OAuth off on this server. A `dmat_` token gets `UNAVAILABLE`, and API keys keep working. |
+
+## Claude Code
+
+Export the key first, then add the server:
+
+```bash
+export DARVAS_API_KEY=dvk_...
+claude mcp add --transport http --scope user darvas https://api.darvas.app/mcp --header "X-API-KEY: $DARVAS_API_KEY"
+claude mcp list
+```
+
+The shell puts the key's value into the command, and Claude Code stores it in `~/.claude.json`. With `DARVAS_API_KEY` unset, the header is saved empty and every call answers `401`. `--scope user` adds the server to every project; `claude mcp list` shows whether it connects.
+
+To share the server through a project's `.mcp.json` without the key, let Claude Code read it from each user's environment:
+
+```json
+{
+  "mcpServers": {
+    "darvas": {
+      "type": "http",
+      "url": "https://api.darvas.app/mcp",
+      "headers": { "X-API-KEY": "${DARVAS_API_KEY}" }
+    }
+  }
+}
+```
+
+## Codex
+
+Add the server to `~/.codex/config.toml`, or to `.codex/config.toml` in a project you trust. Codex reads the key from the `DARVAS_API_KEY` environment variable.
+
+```toml
+[mcp_servers.darvas]
+url = "https://api.darvas.app/mcp"
+env_http_headers = { "X-API-KEY" = "DARVAS_API_KEY" }
+```
+
+To send the key as a Bearer token instead, replace `env_http_headers` with `bearer_token_env_var = "DARVAS_API_KEY"`. Use `url = "https://api.darvas.app/mcp?mode=code"` for [Code Mode](/code-mode), or `url = "https://api.darvas.app/mcp?mode=full"` to list all 164 tools up front.
+
+## Cursor
+
+Add the server to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project. `${env:DARVAS_API_KEY}` reads the key from your environment.
+
+```json
+{
+  "mcpServers": {
+    "darvas": {
+      "url": "https://api.darvas.app/mcp",
+      "headers": { "X-API-KEY": "${env:DARVAS_API_KEY}" }
+    }
+  }
+}
+```
+
+## VS Code
+
+GitHub Copilot in VS Code reads `~/.copilot/mcp-config.json` for every workspace, or `.mcp.json` at the workspace root. `${DARVAS_API_KEY}` reads the key from your environment, and `"tools": ["*"]` makes every tool available.
+
+```json
+{
+  "mcpServers": {
+    "darvas": {
+      "type": "http",
+      "url": "https://api.darvas.app/mcp",
+      "headers": { "X-API-KEY": "${DARVAS_API_KEY}" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+<Accordion title="Older setups in .vscode/mcp.json">
+  `.vscode/mcp.json` uses a top-level `servers` key, and VS Code's docs mark it deprecated for new configurations. An existing file can ask for the key through an input prompt:
+
+  ```json
+  {
+    "inputs": [
+      { "type": "promptString", "id": "darvas-api-key", "description": "Darvas API key", "password": true }
+    ],
+    "servers": {
+      "darvas": {
+        "type": "http",
+        "url": "https://api.darvas.app/mcp",
+        "headers": { "X-API-KEY": "${input:darvas-api-key}" }
+      }
+    }
+  }
+  ```
+</Accordion>
+
+## Windsurf and Devin Desktop
+
+Windsurf is now Devin Desktop. Its Cascade agent reads `~/.config/devin/mcp_config.json` on macOS and Linux, or `%AppData%/devin/mcp_config.json` on Windows; **Open MCP config file** opens it. A remote server takes its URL as `serverUrl`, and `${env:DARVAS_API_KEY}` reads the key from your environment.
+
+```json
+{
+  "mcpServers": {
+    "darvas": {
+      "serverUrl": "https://api.darvas.app/mcp",
+      "headers": { "X-API-KEY": "${env:DARVAS_API_KEY}" }
+    }
+  }
+}
+```
+
+## Devin CLI
+
+Devin CLI reads `~/.config/devin/mcp_config.json` for every project, `.devin/mcp_config.json` in a project, and `.devin/mcp_config.local.json`, a local file kept out of git. Its docs promise no variables in `headers`, so write the key itself in the user file or the local file. Never commit a file that holds the key.
+
+```json
+{
+  "mcpServers": {
+    "darvas": {
+      "url": "https://api.darvas.app/mcp",
+      "transport": "http",
+      "headers": { "X-API-KEY": "dvk_..." }
+    }
+  }
+}
+```
+
+## Any client over HTTP
+
+Each request is one JSON-RPC 2.0 message in a `POST`.
+
+```bash
+curl "https://api.darvas.app/mcp?mode=full" \
+  -H "X-API-KEY: $DARVAS_API_KEY" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+curl https://api.darvas.app/mcp \
+  -H "X-API-KEY: $DARVAS_API_KEY" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_income_statements","arguments":{"ticker":"NVDA","period":"annual","limit":2}}}'
+```
+
+## Python
+
+```python
+import os
+
+import requests
+
+
+def call_tool(name, arguments):
+    response = requests.post(
+        "https://api.darvas.app/mcp",
+        headers={"X-API-KEY": os.environ["DARVAS_API_KEY"]},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}},
+    )
+    response.raise_for_status()
+    body = response.json()
+    if "error" in body:
+        raise RuntimeError(body["error"]["message"])
+    if body["result"].get("isError"):
+        raise RuntimeError(body["result"]["content"][0]["text"])
+    return body["result"]["structuredContent"]
+
+
+statements = call_tool("list_income_statements", {"ticker": "NVDA", "period": "annual", "limit": 2})
+print(statements["income_statements"][0]["revenue"])
+```
+
+With `response_format: "tsv"`, read `body["result"]["content"][0]["text"]` instead of `structuredContent`.
+
+## TypeScript
+
+This example uses the MCP TypeScript SDK, `@modelcontextprotocol/sdk`.
+
+```typescript
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+const transport = new StreamableHTTPClientTransport(new URL("https://api.darvas.app/mcp"), {
+  requestInit: { headers: { "X-API-KEY": process.env.DARVAS_API_KEY ?? "" } },
+});
+const client = new Client({ name: "my-agent", version: "1.0.0" });
+await client.connect(transport);
+
+const { tools } = await client.listTools();
+console.log(tools.length, "tools listed"); // 10 by default, 164 with ?mode=full
+const answer = await client.callTool({
+  name: "list_income_statements",
+  arguments: { ticker: "NVDA", period: "annual", limit: 2, response_format: "compact" },
+});
+console.log(answer.structuredContent);
+await client.close();
+```

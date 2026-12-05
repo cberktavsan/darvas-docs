@@ -1,0 +1,45 @@
+---
+title: "Company Ownership Summary API: 13F, 13D, Insiders"
+sidebarTitle: "Ownership summary"
+description: "Read one company's ownership in a call: 13F institutions and their changes, 13D and 13G stakes, insider buying and sentiment, and ETF and fund holders."
+keywords: ["ownership summary API", "institutional ownership", "activist stakes", "insider sentiment", "fund holders"]
+openapi: "openapi.yaml GET /ownership/summary"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint answers who owns a company in one call. It combines the 13F institutions with the largest holders and their quarter-over-quarter changes, the 13D activist and 13G passive stakes above 5%, insider open-market buying and selling over `insider_window_days` with a sentiment score, and the ETFs and mutual funds that hold the stock from Form N-PORT.
+
+Each section cites the filings it reads.
+
+| Coverage | Details |
+| --- | --- |
+| Companies | Every SEC filer, by ticker or CIK |
+| Sections | `institutional_13f`, `beneficial_13d_13g`, `insider_activity`, `etf_and_fund_holders` |
+| Insider window | 7 to 365 days; 90 by default |
+| MCP tool | `get_ownership_summary` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/ownership/summary",
+    headers=headers,
+    params={
+        "ticker": "TSLA",
+    },
+).json()
+print(answer["company_name"], answer["as_of"])
+print(answer["institutional_13f"])
+print(answer["insider_activity"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/ownership/summary?ticker=TSLA"
+```

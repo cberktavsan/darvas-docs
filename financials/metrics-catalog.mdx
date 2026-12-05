@@ -1,0 +1,43 @@
+---
+title: "Financial Metrics Catalog: Formulas & Units"
+sidebarTitle: "Metrics catalog"
+description: "Read every financial metric's category, unit, formula and inputs, the facts formulas read, and the inputs that must be positive for a metric to mean anything."
+keywords: ["financial ratio formulas", "metric definitions API", "fundamental data dictionary", "ratio methodology"]
+openapi: "openapi.yaml GET /financial-metrics/catalog"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns the catalog behind [`/financial-metrics/extended`](/financials/extended-metrics): every metric with its category, unit, formula, the facts it reads and the facts that must be above zero, such as the net income under a P/E. `facts` gives the meaning of every fact a formula names, and `methodology` says how periods, averages, growth and valuation prices are chosen.
+
+The catalog is one record, so a call costs one credit whatever its length.
+
+| Coverage | Details |
+| --- | --- |
+| Metrics | Every metric of the extended set, in answer order |
+| Categories | `valuation`, `profitability`, `returns`, `efficiency`, `liquidity`, `leverage`, `cash_flow`, `per_share`, `growth` |
+| Units | `usd`, `usd_per_share`, `pct`, `ratio`, `days` and `shares` |
+| MCP tool | `get_financial_metrics_catalog` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/financial-metrics/catalog",
+    headers=headers,
+).json()
+catalog = answer["catalog"]
+print(catalog["metric_count"], catalog["categories"])
+for metric in catalog["metrics"][:5]:
+    print(metric["name"], metric["unit"], metric["formula"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financial-metrics/catalog"
+```

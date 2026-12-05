@@ -1,0 +1,46 @@
+---
+title: "Historical Stock Prices API: Split-Adjusted"
+sidebarTitle: "Historical prices"
+description: "Fetch split-adjusted daily, weekly, monthly and yearly OHLCV US stock price history with dividend-adjusted close and cursor pagination by ticker."
+keywords: ["stock price API", "OHLCV", "end of day prices", "historical data"]
+openapi: "openapi.yaml GET /prices"
+hideApiMarker: true
+---
+
+## Overview
+
+Darvas covers every Nasdaq, NYSE, Cboe and OTC stock, each from its first session, and adds the latest bars after each session. A bar is a session's open, high, low, close and volume; `week`, `month` and `year` bars join the sessions of their period, and their `time` is the first session.
+
+Bars are adjusted for splits, so a price before a split compares with one after it. `adjusted_close` is also adjusted for dividends, the figure to use for returns. Today's bar appears after the session closes; the latest price during the session is at [`/prices/snapshot`](/stocks/price-snapshot).
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | About 10,000 Nasdaq, NYSE, Cboe and OTC US stocks from each stock's first session |
+| Intervals | `day`, `week`, `month` or `year`, split-adjusted with dividend-adjusted `adjusted_close` |
+| Order | Newest bar first without `start_date`, oldest first with it; `order=asc` or `desc` sets either |
+| Pagination | 100 bars per page, up to 1,000 with `limit`; follow `next_page_url` with `cursor` |
+| MCP tool | `list_prices` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/prices"
+params = {
+    "ticker": "AAPL",
+    "interval": "day",
+    "start_date": "2026-01-02",
+    "end_date": "2026-11-25",
+}
+
+while url:
+    page = requests.get(
+        url, headers=headers, params=params
+    ).json()
+    for bar in page["prices"]:
+        print(bar["time"], bar["close"], bar["adjusted_close"])
+    url, params = page.get("next_page_url"), None
+```

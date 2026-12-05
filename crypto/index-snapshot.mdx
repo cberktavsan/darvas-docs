@@ -1,0 +1,52 @@
+---
+title: "Live Composite Crypto Spot Index Snapshot API"
+sidebarTitle: "Index snapshot"
+description: "Read real-time composite crypto spot index prices and component spreads for BTC-USD, ETH-USD and major digital assets in one low-latency call."
+keywords: ["crypto index snapshot API", "composite spot index price", "BTC-USD spot index", "crypto benchmark price API", "quote currency indices", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/index/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns the latest price, rolling 24-hour range, and percentage changes over both 24 hours and the current UTC day for one composite spot index or every index denominated in a quote currency. Results return sorted alphabetically by `index` in `indices`.
+
+| Coverage | Details |
+| --- | --- |
+| Single index | Pass `index` as `BASE-QUOTE` in any case, such as `BTC-USD` or `SOL-USDT`; unknown names return `404` |
+| Quote currency sweep | Pass `quote_currency` (`USD`, `USDT`, `USDC` or `BTC`) to fetch every composite index in that quote |
+| Default behavior | Omitting both `index` and `quote_currency` returns every `USD` composite spot index |
+| MCP tool | `get_crypto_index_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Snapshot fields and reference windows
+
+Each entry in `indices` provides two separate return windows from the same live quote:
+
+- **Rolling 24-hour window.** `open_24h`, `high_24h`, `low_24h`, and `change_24h_percent` measure performance against the index level 24 hours ago (rounded to two decimal places, or `null` if `open_24h` is zero).
+- **UTC calendar day window.** `open_utc_day` and `change_utc_day_percent` measure performance since `00:00:00Z` UTC so you can align index moves with UTC daily candles.
+- **Timestamps and echoed filters.** Each row includes `time` (ISO 8601 UTC) and `time_milliseconds`. Top-level `index` and `quote_currency` echo the active filter (`null` when not applied).
+- **Related endpoints.** For historical composite index OHLC candles, see [`/crypto/index/prices`](/crypto/index-prices). For trade-volume-ranked exchange pairs, see [`/crypto/prices/snapshot/market`](/crypto/market-snapshot). For live contract mark price versus spot index basis, see [`/crypto/derivatives/snapshot`](/crypto/derivatives-snapshot).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/index/snapshot",
+    headers=headers,
+    params={"quote_currency": "USD"},
+).json()
+
+movers = sorted(resp["indices"], key=lambda row: row["change_24h_percent"] or 0, reverse=True)[:10]
+for row in movers:
+    print(row["index"], "price:", row["price"], "24h %:", row["change_24h_percent"], "UTC day %:", row["change_utc_day_percent"])
+```
+
+```bash
+# Latest composite spot index snapshot for BTC-USD
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/index/snapshot?index=BTC-USD"
+```

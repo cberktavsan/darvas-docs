@@ -1,0 +1,63 @@
+---
+title: "Cursor Pagination, Limits & Response Paging"
+sidebarTitle: "Pagination"
+description: "Page cleanly through large SEC, stock, macro and crypto datasets with next_page_url cursors, row limits, MCP cursor arguments and page size rules."
+keywords: ["cursor", "next_page_url", "limit"]
+---
+
+A list endpoint answers one page per request. The page size depends on the dataset, from 10 periods of financial statements to 1,000 crypto trades.
+
+- `limit` counts rows across all pages. On a 100-row endpoint, `limit=250` returns three pages of 100, 100 and 50.
+- When more rows remain, the answer has `next_page_url`. Request it as it is; its `cursor` carries every filter of the first request and replaces the other parameters.
+- `next_page_url` keeps the host and base path you called, so a client that checks the origin of each link keeps working.
+- The last page has no `next_page_url`.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/insider-trades"
+params = {"ticker": "NVDA", "transaction_type": "Sale", "limit": 500}
+
+trades = []
+while url:
+    page = requests.get(url, headers=headers, params=params).json()
+    trades.extend(page["insider_trades"])
+    url = page.get("next_page_url")
+    params = None  # the cursor in next_page_url holds the filters
+
+print(len(trades))
+```
+
+## Page sizes
+
+| Endpoints | Rows per page | `limit` |
+| --- | --- | --- |
+| [Financial statements](/financials/income-statements) | 10 periods | Counts periods across pages, up to 400 |
+| [Earnings releases](/earnings/releases) | 10 filings | Counts periods across pages, up to 40 |
+| [GPU rental prices](/macro/gpu-rental-prices) | Up to 10 days | Pages by date; the last 90 days without dates |
+| [SEC filings](/sec-edgar/filings), [IPO filings](/sec-edgar/ipo-filings), [insider trades](/ownership/insider-trading), [insider holdings](/ownership/insider-holdings), [Form 144](/ownership/form-144-sale-notices), [13D and 13G](/ownership/beneficial-13d-13g) | 100 | Up to 10,000 |
+| [13F holdings](/ownership/13f-institutional-holdings), [ETF and fund holdings](/ownership/etf-fund-holdings) | 100 | Counts across pages; fund holdings default to 50 and take `offset` |
+| [Historical stock prices](/stocks/historical-prices) | Up to 100 bars | Counts across pages |
+| [Financial news](/stocks/financial-news) | `limit`, 1 to 100 | 5 by default |
+| [Economic calendar](/macro/economic-calendar) | `limit`, 1 to 200 | 100 by default |
+| [XBRL facts](/financials/xbrl-facts), [tokenized stock prices](/tokenized-stocks/prices) and [trades](/tokenized-stocks/trades) | `limit`, 1 to 1,000 | 200 by default |
+| [Crypto prices](/crypto/prices), [crypto order flow](/crypto/order-flow) | 500 bars | 5,000 by default, up to 50,000 |
+| [Crypto trades](/crypto/trades) | 1,000 trades | 1,000 by default, up to 100,000 |
+| Macro history: [inflation](/macro/cpi-pce-inflation), [labor market](/macro/labor-market), [GDP and income](/macro/gdp-income) and the other series | Up to 1,000 rows | Pages by date: send `start_date` and `end_date` |
+
+Lists of tickers, CIKs, types and series answer in one response with no `next_page_url`.
+
+## Pagination on the MCP server
+
+55 of the 164 tools on the [MCP server](/mcp-server) take a `cursor` argument. Pass only the `cursor` value of `next_page_url`, not the whole URL, to the same tool:
+
+```python
+from urllib.parse import parse_qs, urlparse
+
+cursor = parse_qs(urlparse(answer["next_page_url"]).query)["cursor"][0]
+next_page = call_tool("list_insider_trades", {"cursor": cursor})  # call_tool from the MCP server page
+```
+
+A full URL in `cursor` fails with `VALIDATION_ERROR`, because a cursor holds only letters, digits, `-` and `_`.

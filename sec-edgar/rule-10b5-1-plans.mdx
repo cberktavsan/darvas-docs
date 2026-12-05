@@ -1,0 +1,45 @@
+---
+title: "Rule 10b5-1 Trading Plan API"
+sidebarTitle: "Rule 10b5-1 plans"
+description: "Track insiders' Rule 10b5-1 trading plan adoptions and terminations from 10-K and 10-Q disclosures, Form 4 plan flags and Form 144 plan sales."
+keywords: ["10b5-1 plan API", "insider trading plans", "Item 408 disclosure", "Form 144 plan sales"]
+openapi: "openapi.yaml GET /sec/rule-10b5-1"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists insiders' Rule 10b5-1 and non-Rule 10b5-1 trading arrangements from three SEC sources, one row per filing, newest first: the adoptions and terminations 10-K Item 9B and 10-Q Part II Item 5 disclose under Regulation S-K Item 408(a), Forms 4 with the Rule 10b5-1(c) box checked, and Form 144 notices of sales under a plan.
+
+With a ticker or CIK, the first page adds the company's restatement flags: non-reliance 8-Ks (Item 4.02), restatement facts and amended reports. Without a company or `start_date`, the last 90 days.
+
+| Coverage | Details |
+| --- | --- |
+| Sources | `periodic_report`, `form_4` and `form_144` |
+| Arrangements | Adoptions, terminations and modifications with plan dates and share amounts |
+| Pages | Up to 100 filings a page with `next_page_url` |
+| MCP tool | `list_trading_arrangements` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/sec/rule-10b5-1",
+    headers=headers,
+    params={
+        "ticker": "NVDA",
+    },
+).json()
+for filing in answer["filings"]:
+    print(filing["filing_date"], filing["source"], filing["form_type"], filing["arrangements"])
+print(answer["restatement_flags"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/sec/rule-10b5-1?ticker=NVDA"
+```

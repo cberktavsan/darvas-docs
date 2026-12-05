@@ -1,0 +1,66 @@
+---
+title: "Fixed-Range Crypto Volume Profile API"
+sidebarTitle: "Fixed-range profile"
+description: "Calculate a custom start-to-end fixed-range crypto volume profile with POC, value area bounds, quote volume per price row and coverage metrics."
+keywords: ["fixed range volume profile", "FRVP data API", "volume by price API", "custom range volume profile", "aggregated crypto volume profile", "BTC-ALLUSD", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/volume-profile/fixed-range"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns a volume profile of any time range of a crypto spot or perpetual swap market, or of a Darvas aggregated pair (`exchange=darvas`, the default). Darvas spreads each candle's quote volume evenly over its high to low range and sums it per price row, then marks the point of control and the value area. `quality` and `coverage_percent` say how many of the expected candles Darvas holds for the range.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `darvas` (default), `okx`, `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Markets | Spot and perpetual swap; futures and options return `400` |
+| Range | `start_time` and `end_time` are required, widened to whole minutes |
+| Source candles | `timeframe` `1m` to `1H` reads one-minute candles; `4H` and `1D` read hourly candles |
+| Candle caps | 100,000 source candles a range, or 20,000 for a Darvas pair or a Binance or Bybit market |
+| Rows and value area | `rows` from `12` to `200` (default `48`); `value_area_percent` from `50` to `95` (default `70`) |
+| MCP tool | `get_crypto_fixed_range_volume_profile` on the [data API MCP server](/mcp-server) |
+
+## Range, timeframe and rows
+
+- **Range.** Send `start_time` and `end_time` as ISO 8601, a UTC date or Unix milliseconds. `start_time` rounds down and `end_time` rounds up to the minute, and `end_time` must be after `start_time`.
+- **Timeframe.** `timeframe` (default `15m`) is the chart timeframe the range is drawn on, and it picks the source candles. 100,000 one-minute candles cover about 69 days; with `timeframe=4H` or `1D`, hourly candles stretch the 20,000-candle cap of a Darvas pair to about 833 days. A range over its cap returns `400`.
+- **Rows.** `rows` asks for that many price rows across the range's high to low, and `bucket_size` is the height of each. `tick_size` (the market's price tick, such as `0.1`) makes every row a whole number of ticks tall.
+- **Levels.** `poc`, `value_area_high` and `value_area_low` are rows with `price` (the middle), `price_from`, `price_to` and `volume`; each is `null` without volume. `buckets` lists every row lowest first, with `in_value_area` and `is_poc`.
+- **Volume and quality.** `total_volume` and every `volume` are in the quote currency (`volume_unit: "quote"`), estimated as base volume times close where a candle has no quote volume. `quality` is `complete` when Darvas holds at least 98 percent of the expected candles, `partial` below that and `no_data` without any; `source_candles` and `expected_source_candles` give the counts.
+
+With `exchange=darvas`, `constituents` names every exchange the pair combines and `venues` the subset a `venues` filter kept (`null` when unfiltered); both are absent for a single exchange.
+
+For trade-built session profiles of OKX perpetuals with buy and sell split, see [`/crypto/volume-profile`](/crypto/volume-profile). For TPO structure, see [`/crypto/tpo`](/crypto/tpo-market-profile). For the candles behind the profile, see [`/crypto/prices`](/crypto/prices).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+profile = requests.get(
+    "https://api.darvas.app/v1/crypto/volume-profile/fixed-range",
+    headers=headers,
+    params={
+        "ticker": "BTC-USDT-SWAP",
+        "exchange": "darvas",
+        "start_time": "2026-11-27T00:00:00Z",
+        "end_time": "2026-11-28T00:00:00Z",
+        "timeframe": "15m",
+        "rows": 60,
+    },
+).json()
+
+print("Constituents:", profile["constituents"], "Quality:", profile["quality"], profile["coverage_percent"])
+print("POC:", profile["poc"]["price"], "VAL:", profile["value_area_low"]["price_from"], "VAH:", profile["value_area_high"]["price_to"])
+value_area = [row for row in profile["buckets"] if row["in_value_area"]]
+print("Rows in value area:", len(value_area), "of", len(profile["buckets"]))
+```
+
+```bash
+# Coinbase BTC-USD spot over eight days, 96 rows on whole cents
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/volume-profile/fixed-range?ticker=BTC-USD&exchange=coinbase&start_time=2026-11-20&end_time=2026-11-28&timeframe=1H&rows=96&tick_size=0.01"
+```
