@@ -1,0 +1,44 @@
+---
+title: "Company Search API: Name, CUSIP, ISIN, FIGI"
+sidebarTitle: "Company search"
+description: "Find companies by current or former name, ticker, CIK, CUSIP, ISIN, FIGI or LEI, with their tickers, securities and identifiers, best match first."
+keywords: ["company search API", "CUSIP lookup API", "ISIN to ticker", "FIGI lookup", "CIK lookup"]
+openapi: "openapi.yaml GET /companies/search"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint finds companies by name or by one identifier. Send exactly one of `q` (a current or former name, or an exact ticker), `ticker`, `cik`, `cusip`, `isin`, `figi` or `lei`. US companies come with their CIK, tickers, SIC industry and securities with CUSIP, ISIN and FIGI identifiers; UK and French companies come with their LEI and ISINs.
+
+`match_score` is 1 for an identifier or ticker and lower for name matches, and results come best match first.
+
+| Coverage | Details |
+| --- | --- |
+| Companies | Every SEC filer, and UK and French issuers that file ESEF annual reports |
+| Identifiers | Ticker, CIK, CUSIP (8 or 9 characters), ISIN, FIGI and LEI |
+| Results | Up to 50, 10 by default |
+| MCP tool | `search_companies` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/companies/search",
+    headers=headers,
+    params={
+        "q": "nvidia",
+    },
+).json()
+for company in answer["results"]:
+    print(company["name"], company["ticker"], company["cik"], company["match_type"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/companies/search?q=nvidia"
+```

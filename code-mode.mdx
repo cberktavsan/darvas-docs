@@ -1,0 +1,238 @@
+---
+title: "Code Mode MCP for Darvas API and Terminal"
+sidebarTitle: "Code Mode MCP"
+description: "Run JavaScript in a QuickJS sandbox over the Darvas API and Terminal MCP servers to search every read operation, chain reads and cut tools/list by 97.9%."
+keywords: ["Code Mode MCP", "MCP 2026-07-28", "QuickJS sandbox", "search execute MCP", "stateless MCP", "Darvas API MCP", "codemode=false", "MCP token cost"]
+---
+
+Code Mode lets an AI agent explore the catalog and chain multi-endpoint workflows in JavaScript inside an isolated QuickJS sandbox, instead of loading hundreds of tool schemas into context. The [Darvas API MCP server](/mcp-server) and the [Terminal MCP server](/terminal-mcp) both run Code Mode over stateless MCP `2026-07-28`, with fallback to `2025-11-25`, `2025-06-18` and `2025-03-26`.
+
+## Why use Code Mode
+
+The full Darvas API catalog takes more than 260 KB in `tools/list`. With `?mode=code`, the list holds three tools, `search`, `execute` and `whoami`, in 5,567 bytes: about 98% less.
+
+An agent writes short JavaScript arrow functions that filter the OpenAPI spec, run parallel reads in one round trip, follow `next_page_url` and compute ratios or joins. Only the final JSON returns to the model.
+
+### Measured token cost
+
+Each size is the byte length of the JSON of `{ tools }`, measured on 1 December 2026. The full lists grow with each new tool; the Code Mode and default lists do not. The full `tools/list` answer adds the JSON-RPC envelope and, in MCP `2026-07-28`, the cache fields. Tokens are bytes divided by 4, rounded up.
+
+| Server and URL | Tools | `tools/list` bytes | About tokens |
+| --- | --- | --- | --- |
+| Darvas API `?mode=code` | 3 | 5,567 | 1,392 |
+| Darvas API default (`?mode=progressive`) | 10 | 15,044 | 3,761 |
+| Darvas API `?mode=full` | 164 | 267,883 | 66,971 |
+| Darvas API `?mode=full&output_schema=true` | 164 | 630,919 | 157,730 |
+| Terminal `?mode=code` | 3 | 5,610 | 1,403 |
+| Terminal default | 10 | 18,587 | 4,647 |
+| Terminal `?mode=full` | 122 | 288,961 | 72,241 |
+
+Tests cap both Code Mode lists. The build fails when the Darvas API `{ tools }` JSON or the Terminal `tools` array passes 5,600 bytes.
+
+The Darvas MCP benchmark runs 10 research tasks against the Darvas API in both Code Mode and the default progressive list. The tasks cover company fundamentals and insider trades, SEC filing cross-references, crypto derivatives, macro data, DeFi yields, prediction markets, error recovery and read-only refusals. In its deterministic protocol run, both modes completed all 10 tasks. Code Mode took 20 tool calls and 5,782 context tokens. Progressive mode took 47 tool calls and 87,510 context tokens, so Code Mode used 93.39% fewer tokens. Code Mode succeeded on the first attempt in 10 of 10 tasks, and progressive mode in 8 of 10.
+
+## Choose a tool list
+
+Every mode keeps every tool callable. `tools/call` accepts `search`, `execute`, `whoami` and every direct tool by name, whichever list the client loaded.
+
+| Query | Darvas API (`https://api.darvas.app/mcp`) | Terminal (`https://darvas.app/mcp`) |
+| --- | --- | --- |
+| None | Progressive list: 8 flagship tools, `search_data_tools` and `call_data_tool` | `search`, `execute`, `whoami` and 7 direct read tools |
+| `?mode=code` or `?codemode=true` | `search`, `execute` and `whoami` | `search`, `execute` and `whoami` |
+| `?mode=progressive` | The progressive list | Not used |
+| `?mode=full` or `?codemode=false` | Every tool. Add `&output_schema=true` for output schemas. | `whoami` and all 121 operations open to MCP |
+| `?toolsets=sec,crypto` | The tools of the domains named | Not used |
+
+To opt out of Code Mode, connect with `?codemode=false` or `?mode=full`. The [MCP server](/mcp-server#tool-lists) page lists the Darvas API domains and toolset aliases.
+
+## Two Code Mode servers
+
+| Property | Darvas API MCP | Terminal MCP |
+| --- | --- | --- |
+| Code Mode URL | `https://api.darvas.app/mcp?mode=code` | `https://darvas.app/mcp?mode=code` |
+| Other URLs | `https://api.darvas.app/v1/mcp` and `https://darvas.app/api/data/v1/mcp` | `https://darvas.app/mcp/v3` |
+| Authentication | A `dvk_` API key in `X-API-KEY` or `Authorization: Bearer`, or OAuth 2.1 with PKCE and `data:read` | OAuth 2.1 with PKCE, `darvas:read` and, for writes, `darvas:write` |
+| Requests per `execute` | Up to 64 reads, at most 6 at a time and never more than the plan's concurrency limit | Up to 32 requests, 6 reads at a time, at most one write |
+| Billing | 1 credit for each inner read that returns data. `search` and `whoami` cost 0 credits. | 0 credits on every plan |
+| Writes | None. Webhooks and account changes are blocked. | Alerts, watchlists and schedules, after confirmation. No exchange orders. |
+
+For API keys and plan limits, see [Authentication & pricing](/authentication). For dataset coverage, see [Overview](/overview).
+
+## Darvas API Code Mode
+
+Connect your client to `https://api.darvas.app/mcp?mode=code` with your `dvk_` key, or sign in with [OAuth](/mcp-server#sign-in-with-oauth). Each inner `darvas.request()` goes through the same route validation, rate limit, concurrency cap and credit meter as a REST call.
+
+### Inspect the spec with `search`
+
+`search` runs an async arrow function against a frozen global `spec` object: `spec.paths` and `spec.tags`, 1.22 MB with every `$ref` inlined and the webhook paths left out. `search` sends no request and costs `0` credits.
+
+```javascript
+async () => {
+	const matches = [];
+	for (const [path, item] of Object.entries(spec.paths)) {
+		for (const [method, op] of Object.entries(item)) {
+			if (op.tags.includes("insiders")) {
+				matches.push({
+					method: method.toUpperCase(),
+					path,
+					tool: op.tool,
+					summary: op.summary,
+					parameters: (op.parameters ?? []).map((param) => param.name),
+				});
+			}
+		}
+	}
+	return matches;
+}
+```
+
+### Chain reads with `execute`
+
+`execute` runs an async arrow function with a frozen global `darvas` bridge. `darvas.request()` takes either of two forms:
+
+- A tool name and arguments: `darvas.request("list_filings", { ticker: "NVDA", filing_type: ["10-Q"], limit: 1 })`
+- A REST options object: `darvas.request({ method: "GET", path: "/insider-trades", query: { ticker: "NVDA", limit: 20 } })`. Use `POST` with `body` for search and screener endpoints. A previous answer's `next_page_url` also works as `path`.
+
+```javascript
+async () => {
+	const tickers = ["NVDA", "AMD"];
+	const rows = await Promise.all(
+		tickers.map(async (ticker) => {
+			const [filings, trades, snapshot] = await Promise.all([
+				darvas.request("list_filings", { ticker, filing_type: ["10-Q"], limit: 1 }),
+				darvas.request({
+					method: "GET",
+					path: "/insider-trades",
+					query: { ticker, transaction_type: "P", limit: 20 },
+				}),
+				darvas.request("get_financial_metrics_snapshot", { ticker }),
+			]);
+			return {
+				ticker,
+				latest_10q: filings.filings[0]?.filing_date ?? null,
+				open_market_buys: trades.insider_trades.length,
+				pe_ratio: snapshot.snapshot?.price_to_earnings_ratio ?? null,
+			};
+		}),
+	);
+	return rows;
+}
+```
+
+A failed `darvas.request()` rejects with one line of text: `DarvasError <status> <code>: <operation>: <detail> Next: <next step> Ref: <reference>.` The message keeps the operation name after a `catch`, so a script can tell which read of a `Promise.all` failed. Quote the `Ref` when you report a problem.
+
+When the script itself throws, the error names its type and the line and column in your code, then the message, then up to 4 calls that led there: `TypeError at line 3, column 12: cannot read property 'revenue' of undefined; in pick (line 3, column 12), called from <anonymous> (line 5, column 3)`. Both servers run the same sandbox, so both answer this way.
+
+After an inner read gets HTTP `429`, or the key runs out of plan and top-up credits, Darvas sends no further reads for that call, and the script can return the data it already has.
+
+Each `execute` result puts `result`, `truncated`, `operation_calls`, `credits_used` and `elapsed_ms` in `result.structuredContent`, and `operation_calls` and `credits_used` in `_meta`.
+
+### Check the connection with `whoami`
+
+Call `whoami` with `{}` before a large multi-ticker script. It costs `0` credits and returns the key or the signed-in account, its plan, its requests a minute and the credits it has left. It returns no email address, no key material and no token. The tool declares a JSON Schema `outputSchema`, `_meta["openai/profile"]: true` and `_meta.securitySchemes` with the `oauth2` type and the `data:read` scope, and its answer is in `result.structuredContent`.
+
+```json
+{
+	"id": "key:cm3...",
+	"plan": "pro",
+	"credits": {
+		"monthly_limit": 250000,
+		"used": 1420,
+		"remaining": 248580,
+		"topup_balance": 0,
+		"resets_at": "2027-01-01T00:00:00.000Z"
+	},
+	"requests_per_minute": 1200
+}
+```
+
+With an API key, `id` is `key:` and the key's ID. With an OAuth token, `id` is `user:` and your Darvas user ID. The `id` never changes while the key or the sign-in exists. `remaining` counts the plan credits left this month plus the top-up balance. `credits` is `null` when no plan meters the key or the account.
+
+## Terminal MCP Code Mode
+
+The [Terminal MCP server](/terminal-mcp) runs the same `search` and `execute` against your Darvas account: venue accounts, watchlists, custom indicators, alerts and market context. On Terminal MCP, `search` takes JavaScript (`{ code }`) over `spec.operations` and `spec.domains`, or a filter: `{ query }`, `{ domain }`, or `{ ids }` with up to 4 operation IDs.
+
+```javascript
+// Terminal MCP search({ code })
+async () =>
+	spec.operations
+		.filter((op) => op.domain === "account" || op.domain === "indicators")
+		.map(({ id, domain, kind, summary }) => ({ id, domain, kind, summary }))
+```
+
+```javascript
+// Terminal MCP execute({ code })
+async (darvas) => {
+	const [account, positions, context] = await Promise.all([
+		darvas.request("get_account_summary", {}),
+		darvas.request("get_positions_and_orders", {}),
+		darvas.request("get_market_context", { symbol: "BTC-USDT-SWAP", exchange: "okx" }),
+	]);
+	return {
+		venues: account.venues?.length ?? 0,
+		open_positions: positions.positions?.length ?? 0,
+		btc_price: context.price ?? null,
+	};
+}
+```
+
+A workspace write in `execute` needs `darvas:write`, an `idempotencyKey` and your confirmation through form elicitation. The [Terminal MCP](/terminal-mcp#workspace-writes) page describes each check. Darvas never places exchange orders.
+
+## Sandbox isolation and limits
+
+Every Code Mode script runs in a new QuickJS WebAssembly VM inside a single-call sandbox process. The process has an empty environment, no credentials, no file system access and no network: `PrivateNetwork=yes`, with one `AF_UNIX` socket to the host.
+
+| Limit | Darvas API `search` | Darvas API `execute` | Terminal `search` | Terminal `execute` |
+| --- | --- | --- | --- | --- |
+| Code length | 12,000 characters | 12,000 characters | 12,000 characters | 12,000 characters |
+| Wall time | 15 s | 30 s | 4 s | 30 s |
+| QuickJS CPU time | 5 s | 10 s | 1 s | 5 s |
+| VM memory and stack | 64 MiB, 512 KiB | 64 MiB, 512 KiB | 64 MiB, 512 KiB | 64 MiB, 512 KiB |
+| Requests per call | 0 | 64, 6 at a time | 0 | 32, 6 reads at a time |
+| Each answer and all answers | None | 512 KiB and 2 MiB | None | 512 KiB and 2 MiB |
+| Raw result | 1 MiB | 1 MiB | 1 MiB | 1 MiB |
+
+QuickJS has standard JavaScript: `Math`, `JSON`, `Date`, `Map`, `Set` and `Promise`. `fetch`, `URL`, timers, `Intl` and host globals do not exist, and `console.*` methods do nothing.
+
+## Structural truncation
+
+Darvas cuts a large result to about 6,000 tokens and keeps it valid JSON. The Darvas API MCP server cuts at **24,000 characters**. The Terminal MCP server cuts at **23,800 characters**, which leaves room for the `structuredContent` fields around the result. A cut array ends with `"--- TRUNCATED --- N more items"`, a cut string ends with `"--- TRUNCATED --- N chars"`, and a cut object gets a `"--- TRUNCATED ---": "N dropped keys: ..."` key.
+
+To get the full result, up to 1 MiB, pass `"truncate": false` in the `search` or `execute` arguments. Do so only to save the result to a file or to process it outside the model.
+
+## MCP 2026-07-28 headers and discovery
+
+Both servers speak stateless MCP `2026-07-28` and still accept `2025-11-25`, `2025-06-18` and `2025-03-26`.
+
+| Header or method | `2026-07-28` stateless mode | `2025-11-25` fallback |
+| --- | --- | --- |
+| Discovery method | `server/discover`, cacheable with `ttlMs` and `cacheScope` | `initialize` and `ping` |
+| `MCP-Protocol-Version` | Required. It must match `params._meta["io.modelcontextprotocol/protocolVersion"]`. | Optional: `2025-11-25`, `2025-06-18` or `2025-03-26` |
+| `Mcp-Method` | Required. It must match the JSON-RPC `method`. | Not sent |
+| `Mcp-Name` | Required on `tools/call` (the tool name), `prompts/get` (the prompt name) and `resources/read` (the URI) | Not sent |
+| `GET` and `DELETE` | `405 Method Not Allowed` with `Allow: POST` | `405 Method Not Allowed` with `Allow: POST` |
+| `OPTIONS` | `204 No Content` with `Allow: POST, OPTIONS` and CORS headers for allowed origins | `204 No Content` |
+
+```bash
+curl -X POST "https://api.darvas.app/mcp?mode=code" \
+	-H "X-API-KEY: $DARVAS_API_KEY" \
+	-H "Content-Type: application/json" \
+	-H "MCP-Protocol-Version: 2026-07-28" \
+	-H "Mcp-Method: tools/call" \
+	-H "Mcp-Name: whoami" \
+	-d '{
+		"jsonrpc": "2.0",
+		"id": 1,
+		"method": "tools/call",
+		"params": {
+			"name": "whoami",
+			"arguments": {},
+			"_meta": {
+				"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+				"io.modelcontextprotocol/clientCapabilities": {}
+			}
+		}
+	}'
+```
+
+On both servers, `GET` and `DELETE` without a credential answer `401` with the sign-in challenge first. For client setup, see [MCP server](/mcp-server) for the Darvas API with an API key or OAuth, and [Terminal MCP](/terminal-mcp) for your Darvas account. For `llms.txt`, Markdown pages and the question-to-tool directory, see [AI agents](/ai-agents).

@@ -1,0 +1,51 @@
+---
+title: "Prediction Market Event Series & Categories"
+sidebarTitle: "Market series"
+description: "Discover recurring prediction market event series, settlement rules and active category groups across Polymarket, Kalshi and OKX Event Contracts."
+keywords: ["prediction market series API", "OKX event contracts series", "Polymarket categories API", "Kalshi market categories", "event contract settlement", "prediction markets MCP"]
+openapi: "openapi.yaml GET /prediction-markets/series"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint discovers event contract series and category groups across OKX Event Contracts, Polymarket, and Kalshi in one `series` list. Use it to inspect recurring OKX event series with their settlement rules and underlying indices, or to discover active category counts on Polymarket and Kalshi before querying individual contracts.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `venue` accepts `all` (default), `okx`, `polymarket`, or `kalshi` |
+| Filters | Optional case-insensitive `category` (such as `Crypto`, `Economics`, `Politics`) and `query` (matches `title`, `series_id`, or `underlying`) |
+| Row limit | `limit` from `1` to `200` series entries (default `100`) |
+| Availability | With `venue=all`, partial venue failures still return series from reachable venues; `503` returns only if all requested venues fail |
+| MCP tool | `list_prediction_market_series` on the [data API MCP server](/mcp-server) |
+
+## Native OKX series versus venue category groups
+
+Every row in `series` uses the same ten-field schema, with venue-specific fields set to `null` where the venue does not publish them.
+
+- **OKX Event Contracts (`venue: "okx"`).** Entries come from OKX's live event series catalog and populate `series_id` (such as `BTC_USD_DAILY`), `title`, `category`, `frequency` (recurrence cadence such as `daily` or `weekly`), `underlying` (reference asset or index such as `BTC-USD`), `settlement_method`, `settlement_source`, and `close_early` (whether contracts can settle before expiry). `market_count` is `null`.
+- **Polymarket and Kalshi (`venue: "polymarket"` or `"kalshi"`).** Entries aggregate currently active contracts by category (using the 30-second market cache), sorted by `market_count` descending then category name. `series_id` uses `<venue>:<category-slug>` (such as `polymarket:economics`), `market_count` holds the active contract count, and OKX-specific settlement fields (`frequency`, `underlying`, `settlement_method`, `settlement_source`, `close_early`) return `null`.
+- **Related endpoints.** Read live YES/NO prices, spreads, and probabilities for contracts in these series at [`/prediction-markets`](/prediction-markets/markets). Scan cross-venue Polymarket and Kalshi spreads at [`/prediction-markets/arbitrage`](/prediction-markets/arbitrage).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/prediction-markets/series",
+    headers=headers,
+    params={"venue": "okx", "query": "BTC", "limit": 20},
+).json()
+
+for item in resp["series"]:
+    print(item["series_id"], item["title"], "freq:", item["frequency"], "underlying:", item["underlying"], "source:", item["settlement_source"])
+```
+
+```bash
+# Discover active prediction market series and categories across all three venues
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prediction-markets/series?venue=all&category=Crypto&limit=50"
+```

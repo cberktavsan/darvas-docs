@@ -1,0 +1,35 @@
+---
+title: "US Stock Market Snapshot API (Multi-Ticker)"
+sidebarTitle: "Market snapshot"
+description: "Fetch latest prices, daily changes and percent returns across about 10,000 active US stocks in one JSON snapshot for screens and market movers."
+openapi: "openapi.yaml GET /prices/snapshot/market"
+hideApiMarker: true
+---
+
+## Overview
+
+The latest price of every stock with a positive price and a bar in the last ten days, each as [`/prices/snapshot`](/stocks/price-snapshot) gives it, or of the stocks `tickers` names. Pages hold 100 stocks, or up to 1,000 with `limit`, in `sort` order: by ticker, or the biggest gain, loss or price first. Follow `next_page_url` for the rest; each page is one call and costs one credit.
+
+| Coverage | Details |
+| --- | --- |
+| Universe | About 10,000 US stocks with a daily bar in the last ten days, or up to 100 named in `tickers` |
+| Order | `ticker`, `day_change_percent_desc`, `day_change_percent_asc`, `price_desc` or `price_asc` |
+| Pages | 100 stocks a page, up to 1,000 with `limit`; follow `next_page_url` |
+| Fields | Each row matches [`/prices/snapshot`](/stocks/price-snapshot): `ticker`, `price`, `day_change`, `day_change_percent` and `time` |
+| MCP tool | `get_market_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+movers = requests.get(
+    "https://api.darvas.app/v1/prices/snapshot/market",
+    headers=headers,
+    params={"sort": "day_change_percent_desc", "limit": 10},
+).json()["snapshots"]
+for row in movers:
+    print(row["ticker"], row["day_change_percent"])
+```

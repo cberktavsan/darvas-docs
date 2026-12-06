@@ -1,0 +1,45 @@
+---
+title: "Federal Government Contracts API by Ticker"
+sidebarTitle: "Government contracts"
+description: "List a public company's US federal prime contract awards by ticker, largest first, with agency, amount, outlays, period of performance and industry codes."
+keywords: ["government contracts API", "federal contract awards", "defense contracts by ticker", "public company government revenue"]
+openapi: "openapi.yaml GET /government/contracts"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the US federal prime contract awards of a public company, largest first. The company's SEC name without its legal suffix finds the federal recipients of the same name, and their unique entity identifiers find the awards, those of subsidiaries filed under a parent included. `recipient` searches another name, such as RAYTHEON for RTX.
+
+Each award carries its agency and sub-agency, amount and outlays, period of performance, NAICS and product codes, and a link to its public award page. Awards with actions in the last 365 days by default; `start_date` reaches back to October 2007.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | US federal prime contract awards since fiscal 2008 |
+| Matching | `recipient_match` names the method, the search text and the recipients found |
+| Pages | Up to 100 awards a page with `next_page_url` |
+| MCP tool | `list_government_contracts` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/government/contracts",
+    headers=headers,
+    params={
+        "ticker": "LMT",
+        "limit": 25,
+    },
+).json()
+for award in answer["contracts"]:
+    print(award["awarding_agency"], award["award_amount_usd"], award["start_date"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/government/contracts?ticker=LMT&limit=25"
+```

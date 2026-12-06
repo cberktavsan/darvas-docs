@@ -1,0 +1,59 @@
+---
+title: "DeFi Protocols TVL & Multi-Chain Metrics API"
+sidebarTitle: "Protocols & TVL"
+description: "Query DeFi protocol TVL, per-chain chain_tvl_usd breakdowns, categories and 1h/1d/7d changes across chains with alias normalization and CEX exclusion."
+keywords: ["DeFi TVL API", "DeFi protocols API", "total value locked API", "multi-chain DeFi data", "protocol TVL rankings", "on-chain DeFi analytics", "MCP DeFi data"]
+openapi: "openapi.yaml GET /defi/protocols"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns multi-chain decentralized finance protocols ranked by total value locked (`chain_tvl_usd`, which equals total `tvl_usd` when unfiltered and the protocol's TVL on the requested chain when `chain` is set), along with per-chain TVL breakdowns, 1-hour, 1-day and 7-day TVL changes, category labels, and governance token market capitalization. Centralized exchanges (`category: "CEX"`) are excluded by default.
+
+| Coverage | Details |
+| --- | --- |
+| Universe | Up to 6,000 active multi-chain DeFi protocols with positive TVL across Ethereum, Solana, Base, Arbitrum, BSC, Polygon, Avalanche and other networks |
+| Filters | `chain` (canonicalized with chain aliases), `category`, `query` (name or slug search), `min_tvl` (USD floor applied to `chain_tvl_usd`, default `0`) and `include_cex` (`false` by default unless `category=cex`) |
+| Ordering and limit | `sort` by `tvl_usd` (default, using `chain_tvl_usd`), `change_1d_pct`, `change_7d_pct` or `mcap_usd`; `limit` from `1` to `500` protocols (default `50`) |
+| Freshness | Snapshot refreshed every 5 minutes |
+| MCP tool | `list_defi_protocols` on the [data API MCP server](/mcp-server) |
+
+## Filtering and response fields
+
+All query filters are optional and combine with logical AND. Top-level fields return `protocols`, `total_matched` and `chain` (canonical chain key or `null`).
+
+- **Chain aliases and per-chain TVL.** `chain` normalizes common aliases case-insensitively to canonical lowercase keys: `BSC`, `Binance`, `BNB`, `BNB Chain` and `BNB Smart Chain` resolve to `bsc`; `ETH` and `Mainnet` resolve to `ethereum`; `AVAX` resolves to `avalanche`; `MATIC` and `polygon_pos` resolve to `polygon`; `OP` and `OP Mainnet` resolve to `optimism`; `xDai` and `GnosisChain` resolve to `gnosis`; `Arbitrum One` resolves to `arbitrum`; `zkSync Era` and `era` resolve to `zksync`; `FTM` resolves to `fantom`; `Hyperliquid L1` and `HyperEVM` resolve to `hyperliquid`. When `chain` is set, `chain_tvl_usd` reports the protocol's TVL on that chain (and `min_tvl` and `sort=tvl_usd` operate on `chain_tvl_usd`), while `tvl_usd` keeps total protocol TVL across all chains.
+- **CEX exclusion default.** Centralized exchange entries (`category: "CEX"`) are excluded by default so DeFi rankings stay on-chain. Pass `include_cex=true` (or `category=cex`) to include centralized exchanges.
+- **Category and name search.** `category` matches substrings case-insensitively (for example `Lending`, `Dexs`, `Liquid Staking` or `Bridge`). `query` matches substrings case-insensitively against `name` and `slug`.
+- **Protocol fields.** Each row in `protocols` carries `slug`, `name`, `symbol` (governance token ticker or `null`), `category`, `chain` (primary canonical chain key or `null`), `chains` (canonical chain keys), `tvl_usd`, `chain_tvl_usd`, `chain_tvls` (per-chain `{ chain, tvl_usd }` array sorted largest first), `borrowed_usd`, `staking_usd`, `pool2_usd`, `change_1h_pct`, `change_1d_pct`, `change_7d_pct`, `mcap_usd`, `parent_protocol` and `url`.
+- **Related endpoints.** Drill into pool-level APYs with [`/defi/yields`](/defi/yields), inspect stablecoin issuance at [`/defi/stablecoins`](/defi/stablecoins), check live DEX pair liquidity at [`/defi/dex-tokens`](/defi/dex-tokens), or pull governance token price history from [`/crypto/prices`](/crypto/prices).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/defi/protocols",
+    headers=headers,
+    params={
+        "chain": "BNB",  # alias normalized to canonical "bsc"
+        "category": "Lending",
+        "min_tvl": 100_000_000,
+        "limit": 10,
+    },
+).json()
+
+print("Chain:", resp["chain"], "Total matched:", resp["total_matched"])
+for proto in resp["protocols"]:
+    print(proto["name"], proto["symbol"], "Chain TVL:", proto["chain_tvl_usd"], "Total TVL:", proto["tvl_usd"], "7d %:", proto["change_7d_pct"])
+```
+
+```bash
+# Search protocols matching "aave" across all chains (CEX excluded by default)
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/protocols?query=aave&limit=10"
+```

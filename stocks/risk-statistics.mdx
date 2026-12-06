@@ -1,0 +1,47 @@
+---
+title: "Stock Beta, Sharpe & Drawdown Risk API"
+sidebarTitle: "Risk statistics"
+description: "Compute a US stock's beta, alpha, correlation, volatility, Sharpe, Sortino, Treynor, max drawdown and 95% VaR against any benchmark over 6 months to 10 years."
+keywords: ["stock beta API", "Sharpe ratio API", "max drawdown API", "value at risk API", "volatility API"]
+openapi: "openapi.yaml GET /prices/risk"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint measures a US stock against a benchmark, SPY without one, over each lookback window you ask for. Each window carries raw and Blume-adjusted beta, Jensen's alpha, correlation and R², volatility and downside deviation, the Sharpe, Sortino and Treynor ratios, tracking error and the information ratio, the largest drawdown with its peak and trough, and 95% historical value at risk and expected shortfall.
+
+Returns are price returns of split-consistent daily closes, sampled daily, weekly or monthly. The risk-free rate is the window's average 3-month Treasury par yield. A window with too few returns answers `null` statistics and says why.
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | Every US stock and fund with stored daily closes, as ticker and benchmark |
+| Windows | `6m`, `1y`, `2y`, `3y`, `5y` and `10y`; `1y,3y,5y` by default |
+| Sampling | `day`, `week` or `month` returns |
+| Units | `_pct` fields are percent; ratios and beta are plain numbers |
+| MCP tool | `get_price_risk` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/prices/risk",
+    headers=headers,
+    params={
+        "ticker": "NVDA",
+        "benchmark": "QQQ",
+        "lookback": "1y,3y",
+    },
+).json()
+for window in answer["risk_statistics"]:
+    print(window["lookback"], window["beta"], window["sharpe_ratio"], window["max_drawdown_pct"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prices/risk?ticker=NVDA&benchmark=QQQ&lookback=1y,3y"
+```

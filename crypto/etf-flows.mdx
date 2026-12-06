@@ -1,0 +1,64 @@
+---
+title: "Bitcoin, Ethereum & Solana Spot ETF Flows API"
+sidebarTitle: "Crypto ETF flows"
+description: "Track daily US spot Bitcoin, Ethereum and Solana ETF net inflows and outflows by issuer (IBIT, FBTC, ETHA and more) for institutional flow models."
+keywords: ["crypto ETF flows API", "Bitcoin ETF inflows API", "Ethereum ETF flows", "Solana ETF flows", "weekly crypto ETF flows", "spot crypto ETF flows", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/etf-flows"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns daily, weekly, or monthly institutional net inflows and outflows in USD millions for US spot BTC, ETH, and SOL exchange-traded funds. Each response carries per-asset window `summaries` alongside aggregate and issuer-level `etf_flows` rows.
+
+| Coverage | Details |
+| --- | --- |
+| Assets | `ALL` (default, returns `BTC`, `ETH`, and `SOL`), `BTC`, `ETH`, or `SOL` |
+| Intervals | `interval` accepts `day` (default), `week` (UTC Monday-start weeks), or `month` (UTC calendar months) |
+| Date window | Trailing `days` from `1` to `365` (default `30`), or explicit inclusive UTC `start_date` and `end_date` (`YYYY-MM-DD`) |
+| Issuer detail | `include_providers=true` (default) includes per-issuer rows and `"Total"` rows; `false` returns asset totals only |
+| Unit | `USD millions`, rounded to two decimal places; positive values are net inflows and negative values are net outflows |
+| Sort order | `etf_flows` sorted newest `flow_date` first, then by `asset`, with `is_total: true` before issuer rows |
+| MCP tool | `list_crypto_etf_flows` on the [data API MCP server](/mcp-server) |
+
+## Intervals, date bounds and pending days
+
+Every answer returns `unit` (always `"USD millions"`), `interval`, `summaries`, and `etf_flows`.
+
+- **Explicit ranges and rollups.** Pass `start_date` and `end_date` (`YYYY-MM-DD`) to query a fixed UTC date range, or set `interval=week` or `interval=month` to sum daily flows into weekly or monthly buckets. When `end_date` is omitted in a ranged or rolled-up query, it defaults to today UTC; when `start_date` is omitted, it defaults to `days - 1` calendar days before `end_date`. Sending `end_date` earlier than `start_date` returns `400`.
+- **Rolled-up bucket fields.** Ranged and rolled-up responses echo top-level `start_date` and `end_date`, and each row in `etf_flows` includes `bucket_end` (the exclusive UTC end date of that day, week, or month bucket) alongside `flow_date` (the bucket start date). Zero-net buckets are omitted.
+- **Per-asset summaries.** Each item in `summaries` reports `asset`, `latest_flow_date`, `latest_total_flow_usd_m`, `latest_pending`, `period_net_flow_usd_m`, `positive_days`, and `negative_days` (counting completed buckets with positive or negative net flow).
+- **Handling pending days.** US spot ETF issuers report daily flows at different times after market close. When `is_pending` is `true`, one or more issuers have not yet reported for a trading day in that bucket. `period_net_flow_usd_m`, `positive_days`, and `negative_days` count completed buckets only (`is_pending: false`), while `latest_total_flow_usd_m` and `latest_pending` still expose the newest bucket.
+- **Issuer rows and totals.** Each row in `etf_flows` includes `asset`, `flow_date`, `provider` (an issuer ticker such as `IBIT` or `"Total"` for the asset aggregate), `flow_usd_m`, `is_total`, and `is_pending`. Pass `include_providers=false` when you only need asset totals to keep payloads small.
+- **Related endpoints.** Combine spot ETF flows with [`/crypto/prices`](/crypto/prices), [`/crypto/derivatives`](/crypto/derivatives), [`/crypto/large-trades`](/crypto/large-trades), [`/cot`](/futures/commitment-of-traders), and SEC fund holdings at [`/index-funds`](/ownership/etf-fund-holdings).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/etf-flows",
+    headers=headers,
+    params={
+        "asset": "BTC",
+        "interval": "week",
+        "start_date": "2026-09-01",
+        "end_date": "2026-11-27",
+        "include_providers": "true",
+    },
+).json()
+
+summary = resp["summaries"][0]
+print("BTC net ($M):", summary["period_net_flow_usd_m"], "positive/negative buckets:", summary["positive_days"], summary["negative_days"])
+for row in resp["etf_flows"][:6]:
+    print(row["flow_date"], "->", row.get("bucket_end"), row["provider"], row["flow_usd_m"], "pending:", row["is_pending"])
+```
+
+```bash
+# Monthly total net flows across BTC, ETH, and SOL over a fixed date range
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/etf-flows?asset=ALL&interval=month&start_date=2026-06-01&end_date=2026-11-27&include_providers=false"
+```

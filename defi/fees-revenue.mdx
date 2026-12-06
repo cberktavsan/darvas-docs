@@ -1,0 +1,45 @@
+---
+title: "DeFi Protocol Fees & Revenue API"
+sidebarTitle: "Fees & revenue"
+description: "Rank DeFi protocols by fees users paid, revenue kept and revenue paid to token holders over 24 hours to a year, with annualized revenue and price-to-sales."
+keywords: ["DeFi fees API", "protocol revenue API", "price to fees ratio", "DeFi fundamentals"]
+openapi: "openapi.yaml GET /defi/fees"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint ranks DeFi protocols by the fees users paid, the revenue the protocol kept and the revenue paid to token holders, over 24 hours, 7 and 30 days, a year and all time. Each protocol also carries annualized fees and revenue (the trailing 30 days × 365 / 30), its TVL and its price-to-fees and price-to-sales multiples.
+
+A `chain` filter ranks the fees earned on that chain. Filter by category or search by name, and sort by any amount, or by `mcap_to_annualized_revenue`, cheapest first.
+
+| Coverage | Details |
+| --- | --- |
+| Protocols | Every protocol with reported fees, across chains |
+| Windows | 24 hours, 7 days, 30 days, 1 year and all time |
+| Results | Up to 500 protocols; 50 by default |
+| MCP tool | `list_defi_fees` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/defi/fees",
+    headers=headers,
+    params={
+        "sort": "revenue_30d_usd",
+        "limit": 25,
+    },
+).json()
+for protocol in answer["protocols"]:
+    print(protocol["name"], protocol["fees_24h_usd"], protocol["revenue_30d_usd"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/fees?sort=revenue_30d_usd&limit=25"
+```

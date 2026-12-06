@@ -1,0 +1,70 @@
+---
+title: "Crypto Order Book Liquidity Heatmap Data API"
+sidebarTitle: "Order book heatmap"
+description: "Retrieve historical resting limit-order liquidity per price level and time bar to detect spoofing, resting walls and liquidity sweeps on crypto pairs."
+keywords: ["liquidity heatmap API", "historical order book data", "resting liquidity history", "limit order depth over time", "persistent bid ask walls", "BTC order book history", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/order-book/heatmap"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns the order book over time for one exchange's spot or perpetual swap market. For each bar and price row, `bid_size` and `ask_size` are the time-weighted average size resting on the bid and the ask, and `bid_max` and `ask_max` are the largest size a single sample of the bar saw. The values come from the one-second samples of the OKX, Binance and Bybit books Darvas records.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `okx` (default), `binance` and `bybit`, one exchange per request |
+| Markets | Spot and perpetual swap; other market types return `400` |
+| Bar sizes | `interval`: `1m`, `5m`, `15m` (default), `30m`, `1H`, `2H`, `4H`, `1D` and `1W` |
+| Window | `120` bars ending at the open bar by default; at most `600` bars |
+| Price rows | At most `400` rows; at least the stored band of 1 basis point for `1m` and `5m`, 5 for `15m` and `30m`, 10 above |
+| Cell cap | 120,000 cells; when capped, `limited` is `true` and the newest whole bars are kept |
+| MCP tool | `get_crypto_order_book_heatmap` on the [data API MCP server](/mcp-server) |
+
+## Window, price range and rows
+
+- **Time window.** Pass `start_time` and `end_time` as ISO 8601 timestamps (`2026-11-27T00:00:00Z`), UTC dates (`2026-11-27`) or Unix milliseconds. Without `end_time`, the window ends at the end of the open bar; without `start_time`, it starts 120 bars before `end_time`. A window over 600 bars, or an `end_time` that is not after `start_time`, returns `400`.
+- **Price range.** `low` and `high` bound the rows. Without them, the range is the window's lowest candle low less half a percent and its highest candle high plus half a percent; send one and the other comes from the candles. `low` must be below `high`, and a window without candles returns `404` unless both are sent.
+- **Row height.** `row_size` sets the smallest row height in price, such as `row_size=25` for 25-dollar rows on BTC. Rows still grow until the range fits 400 of them, and the answer's `row_size` is the height used (`0` when the window holds no book).
+- **Cells.** Each entry in `cells` gives `time` and `time_milliseconds` (the bar's start), `price` (the row's low price, spanning `row_size` above it), `bid_size`, `ask_size`, `bid_max` and `ask_max`. Cells are sorted newest bar first, then lowest row first.
+- **Persistent walls.** `bid_walls` and `ask_walls` rank the five rows with the most size on average across every bar of the window (`price`, `average_size`). They show liquidity that stayed rather than one bar's spike.
+
+For the live book at this moment, see [`/crypto/order-book`](/crypto/order-book). For estimated liquidation clusters, see [`/crypto/liquidations/heatmap`](/crypto/liquidation-heatmap). For taker volume per price, see [`/crypto/footprint`](/crypto/footprint-charts).
+
+## Examples
+
+```python
+import os
+from collections import defaultdict
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+heatmap = requests.get(
+    "https://api.darvas.app/v1/crypto/order-book/heatmap",
+    headers=headers,
+    params={
+        "ticker": "BTC-USDT-SWAP",
+        "exchange": "okx",
+        "interval": "1H",
+        "start_time": "2026-11-27T00:00:00Z",
+        "end_time": "2026-11-28T00:00:00Z",
+        "row_size": 25,
+    },
+).json()
+
+print("Row size:", heatmap["row_size"], "Limited:", heatmap["limited"])
+for wall in heatmap["bid_walls"]:
+    print("Persistent bid wall:", wall["price"], "average size:", wall["average_size"])
+
+bid_by_bar = defaultdict(float)
+for cell in heatmap["cells"]:
+    bid_by_bar[cell["time"]] += cell["bid_size"]
+for time, size in sorted(bid_by_bar.items())[-5:]:
+    print(time, "resting bid size in range:", round(size, 2))
+```
+
+```bash
+# Bybit spot BTCUSDT, 5-minute bars, last 120 bars between 95,000 and 100,000
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/order-book/heatmap?ticker=spot:BTCUSDT&exchange=bybit&interval=5m&low=95000&high=100000"
+```

@@ -1,0 +1,48 @@
+---
+title: "Altman Z, Piotroski F & Beneish M Score API"
+sidebarTitle: "Quality scores"
+description: "Get Altman Z-Score, Piotroski F-Score and Beneish M-Score per year from SEC statements, with every component, threshold and the model the SIC code recommends."
+keywords: ["Altman Z-Score API", "Piotroski F-Score API", "Beneish M-Score API", "bankruptcy risk score", "earnings manipulation score"]
+openapi: "openapi.yaml GET /financials/scores"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint scores one company per annual or trailing year, newest first, ten a page. Altman's Z-Score comes in its 1968 form for public manufacturers and its Z'' form for other companies, with the form the SIC code recommends. Piotroski's F-Score shows each of its nine tests, and Beneish's M-Score each of its eight indices, so every score can be checked by hand.
+
+Scores compare whole years: send `period=annual` or `period=ttm`. A score with a missing input is `null` and names what is missing in `null_reason`.
+
+| Coverage | Details |
+| --- | --- |
+| Companies | Every SEC filer with standardized statements |
+| Periods | `annual` or `ttm`; ten scored periods a page |
+| Altman zones | `safe`, `grey` or `distress` from each model's thresholds |
+| Beneish cutoff | `likely_manipulator` is true above -1.78 |
+| MCP tool | `list_financial_scores` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/financials/scores",
+    headers=headers,
+    params={
+        "ticker": "AAPL",
+        "period": "annual",
+        "limit": 3,
+    },
+).json()
+for row in answer["quality_scores"]:
+    altman = row["altman_z_score"][row["altman_z_score"]["recommended_model"]]
+    print(row["report_period"], altman["z_score"], row["piotroski_f_score"]["f_score"], row["beneish_m_score"]["m_score"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financials/scores?ticker=AAPL&period=annual&limit=3"
+```

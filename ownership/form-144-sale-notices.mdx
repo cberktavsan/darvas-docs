@@ -1,0 +1,80 @@
+---
+title: "SEC Form 144 Proposed Insider Sale Notices API"
+sidebarTitle: "Form 144 sale notices"
+description: "Monitor SEC Form 144 notices of proposed insider sales since April 2023, with broker, shares to sell, market value, approximate sale date and recent sales."
+keywords: ["Form 144", "insider sales", "restricted stock"]
+openapi: "openapi.yaml GET /insider-trades/sale-notices"
+hideApiMarker: true
+---
+
+## Overview
+
+An officer, director, or other affiliate who plans to sell restricted or control shares files Form 144 before the sale. The endpoint returns one row per notice, newest filing first. Each notice records how many shares the seller may sell and through which broker, how and when the seller acquired those shares, and what the seller sold during the preceding three months.
+
+| Coverage | Details |
+| --- | --- |
+| History | Every notice filed as XML, which SEC has required since April 2023, and earlier XML notices |
+| Updated | Within about a minute of acceptance, from each new notice's XML |
+| Forms | 144, 144/A |
+| Companies | Any: without `ticker` or `cik`, the newest notices across all companies come first |
+| Page size | 100 rows per page; `limit` counts across pages, up to 10,000 |
+| MCP tool | `list_sale_notices` on the [data API MCP server](/mcp-server) |
+
+A Form 144 notice states intent to sell, not an executed trade. When a sale takes place, the completed transaction appears later on Form 4 in [Insider Trades](/ownership/insider-trading).
+
+## Parameters
+
+Filter notices by issuer, seller name, or SEC filing date, or omit company filters to scan market-wide notices.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `ticker` | string | Issuer ticker symbol. Leave both `ticker` and `cik` out to query across all companies. |
+| `cik` | string | Issuer SEC CIK. Takes precedence when both `ticker` and `cik` are provided. |
+| `name` | string | Word match against seller names in any order and any case, so `stepien` or `thomas stepien` both match `THOMAS M STEPIEN`. |
+| `filing_date` | string | Exact SEC filing date in `YYYY-MM-DD` format. |
+| `filing_date_gte`, `filing_date_lte`, `filing_date_gt`, `filing_date_lt` | string | Inclusive or exclusive ISO date range bounds on `filing_date`. |
+| `limit` | integer | Maximum rows returned across pages, up to 10,000. |
+| `cursor` | string | Pagination token returned in `next_cursor` to fetch the next page. |
+
+## Response fields
+
+Each item in `sale_notices` represents one Form 144 or corrected Form 144/A filing.
+
+| Field | Description |
+| --- | --- |
+| `ticker`, `issuer`, `issuer_cik` | Resolved ticker, company name as filed, and issuer CIK. |
+| `name`, `seller_cik`, `relationships` | Seller name, filer CIK, and reported relationships to the issuer such as `OFFICER` or `DIRECTOR`. |
+| `form_type`, `filing_date`, `notice_date`, `accession_number`, `filing_url` | `144` or `144/A`, SEC acceptance date, signing date, accession number, and EDGAR index link. |
+| `replaces_accession_number` | On a corrected `144/A` notice, the accession number of the original notice it replaces; `null` on an initial notice. |
+| `securities` | Array of security classes proposed for sale, including share counts, broker, and estimated `market_value`. |
+| `acquisitions` | How and when the seller acquired the shares being offered for sale. |
+| `sales_past_3_months` | Prior sales reported by the seller during the preceding three months; empty when none occurred. |
+| `plan_adoption_dates` | Dates on which the seller adopted Rule 10b5-1 trading plans covering the planned sale; empty when none apply. |
+| `remarks` | Free-text remarks filed by the seller; amended `144/A` filings often explain what changed here. |
+
+## Examples
+
+Rank a day's market-wide notices by planned sale value, or filter one company's notices for Rule 10b5-1 plans.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/insider-trades/sale-notices"
+
+# Today's notices across the market, largest planned sale first
+today = requests.get(url, headers=headers, params={"filing_date": "2026-11-24", "limit": 500}).json()
+largest = sorted(
+    today["sale_notices"],
+    key=lambda notice: sum(c["market_value"] or 0 for c in notice["securities"]),
+    reverse=True,
+)
+for notice in largest[:10]:
+    value = sum(c["market_value"] or 0 for c in notice["securities"])
+    print(notice["ticker"], notice["name"], round(value))
+
+# Notices of one company that fall under a 10b5-1 plan
+nvda = requests.get(url, headers=headers, params={"ticker": "NVDA", "limit": 100}).json()
+print(sum(1 for notice in nvda["sale_notices"] if notice["plan_adoption_dates"]))
+```

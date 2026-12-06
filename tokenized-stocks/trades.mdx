@@ -1,0 +1,58 @@
+---
+title: "Tokenized Stock Trades & On-Chain Swaps API"
+sidebarTitle: "Trade executions"
+description: "Retrieve historical exchange executions and on-chain DEX swaps for tokenized US stocks on OKX, Bybit xStocks and Base filtered by side and size."
+keywords: ["tokenized stock trades API", "Base stock token swaps", "xStocks trade tape API", "OKX stock swap trades", "on-chain stock executions", "tokenized equities MCP"]
+openapi: "openapi.yaml GET /tokenized-stocks/trades"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns historical executions for a tokenized US stock instrument, newest first in `trades`: on-chain pool swaps for Coinbase stock tokens on Base, and order-book fills for OKX stock perpetual swaps and Bybit xStocks tokens. Filter by time range, trade `side`, and `min_size_usd`, and paginate backward with `next_page_url`.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | Coinbase stock tokens on Base (`NVDAc` or `0x...` address), OKX stock perpetual swaps (`NVDA-USDT-SWAP`), and Bybit xStocks (`NVDAX`) |
+| Ticker rules | The instrument in any case (`NVDAx`), its pair (`NVDA-USDT`), a Base address, or the stock itself (`NVDA`), which picks OKX, then Bybit, then Base unless `venue` names one; crypto pairs such as `BTCUSDT` are under [`/crypto/trades`](/crypto/trades) |
+| Filters | Optional `start_time`, `end_time` (ISO 8601 or `YYYY-MM-DD`), `side` (`buy` or `sell`), and `min_size_usd` (non-negative USD floor) |
+| Pagination | `limit` from `1` to `1000` trades per page (default `200`); `cursor` from `next_page_url` replaces every other parameter |
+| MCP tool | `list_tokenized_stock_trades` on the [data API MCP server](/mcp-server) |
+
+## Trade fields across Base and exchanges
+
+All three venues share a single `trades` row shape (`time`, `time_milliseconds`, `side`, `price`, `size_usd`, `pool_address`, `transaction`, `log_index`, and `block`), ordered newest execution first.
+
+- **Trade direction and notional.** `side` is `"buy"` when the trader acquired the stock token and `"sell"` when the trader sold it. `price` is the executed price per token in USD (six decimals), and `size_usd` is the trade notional in USD (two decimals).
+- **Base swap provenance.** On Base (`venue: "base"`), `pool_address` identifies the Aerodrome or Uniswap v3 pool, `transaction` holds the on-chain transaction hash, `log_index` gives the swap event index inside the transaction, and `block` records the Base block number.
+- **Exchange fill provenance.** On OKX (`venue: "okx"`) and Bybit (`venue: "bybit"`), `transaction` holds the exchange trade identifier while `pool_address`, `log_index`, and `block` return `null`.
+- **Related endpoints.** For historical pool pricing and NAV gaps, see [`/tokenized-stocks/prices`](/tokenized-stocks/prices). For live quotes against the underlying stock, see [`/tokenized-stocks/prices/snapshot`](/tokenized-stocks/snapshot). For available symbols, see [`/tokenized-stocks`](/tokenized-stocks/markets).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/tokenized-stocks/trades",
+    headers=headers,
+    params={
+        "ticker": "NVDAc",
+        "side": "buy",
+        "min_size_usd": 1000,
+        "limit": 50,
+    },
+).json()
+
+print(resp["ticker"], resp["venue"], "trades:", len(resp["trades"]))
+for trade in resp["trades"][:5]:
+    print(trade["time"], trade["side"], trade["price"], f'${trade["size_usd"]}', "block:", trade["block"])
+```
+
+```bash
+# Large Bybit xStocks NVDAX trades of $5,000 or more over one UTC day
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/tokenized-stocks/trades?ticker=NVDAX&start_time=2026-11-25&end_time=2026-11-25&min_size_usd=5000&limit=100"
+```

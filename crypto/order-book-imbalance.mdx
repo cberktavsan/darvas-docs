@@ -1,0 +1,48 @@
+---
+title: "Order Book Imbalance & Slippage History API"
+sidebarTitle: "Book imbalance history"
+description: "Get per-bar bid and ask depth around the mid, order book imbalance and market order slippage from books recorded every second on OKX, Binance and Bybit."
+keywords: ["order book imbalance API", "historical order book depth", "slippage API", "market depth history crypto"]
+openapi: "openapi.yaml GET /crypto/order-book/imbalance-history"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns, per bar, the resting bid and ask depth within each range of the book's mid, its imbalance from -1 to 1, and the slippage a market order of each dollar size would have paid. It reads the books Darvas records every second on OKX, Binance and Bybit spot and perpetual markets, oldest bar first.
+
+A range is `complete` only where the stored book reached it on both sides; `summary` gives each range's mean and newest imbalance over the complete bars.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `okx` (default), `binance` and `bybit`, spot and perpetual swaps |
+| Bars | 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D or 1W; 168 bars by default, 1,000 at most |
+| Ranges | Up to 6 ranges from 0.05% to 10%; 0.5, 1, 2 and 5 by default |
+| Order sizes | Up to 4 sizes in US dollars; 100,000 and 1,000,000 by default |
+| MCP tool | `get_crypto_order_book_imbalance_history` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/order-book/imbalance-history",
+    headers=headers,
+    params={
+        "ticker": "BTC-USDT-SWAP",
+        "exchange": "okx",
+        "interval": "1H",
+    },
+).json()
+for bar in answer["bars"][-3:]:
+    depth = bar["depth"][1]
+    print(bar["time"], depth["range_pct"], depth["imbalance_decimal"], bar["slippage"][0]["buy_slippage_bps"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/order-book/imbalance-history?ticker=BTC-USDT-SWAP&exchange=okx&interval=1H"
+```

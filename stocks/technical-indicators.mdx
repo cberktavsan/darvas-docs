@@ -1,0 +1,69 @@
+---
+title: "Stock Technical Indicators API: RSI, MACD, EMA"
+sidebarTitle: "Technical indicators"
+description: "Compute server-side RSI, MACD, EMA, SMA, Bollinger Bands, ATR and momentum technical indicators on US stock price history in one API request."
+keywords: ["stock technical indicators API", "RSI API", "MACD API", "moving average API", "Bollinger Bands API", "52-week high low API", "MCP stock indicators", "AI agent technical analysis"]
+openapi: "openapi.yaml GET /prices/technicals"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint computes a snapshot of standard technical indicators for one US stock from the newest stored split-adjusted bars of [Historical Stock Prices](/stocks/historical-prices). Darvas does the math on the server, so a script or an AI agent gets RSI, MACD and moving averages without downloading bars and computing them itself.
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | The US stocks listed by [Stock Price Tickers](/stocks/tickers) |
+| Intervals | `day` (default) or `week`; weeks start on Monday |
+| Bars analyzed | Up to the newest 280 bars; `bars_analyzed` gives the count |
+| Rounding | Prices and indicators to 4 decimals, percentages to 2 |
+| MCP tool | `get_stock_technicals` on the [data API MCP server](/mcp-server) |
+
+## Parameters
+
+| Parameter | Description |
+| --- | --- |
+| `ticker` | The stock, in any case. Share classes accept a dot or a dash, such as `BRK.B` or `BRK-B`. A request without it returns `400`, and a ticker without stored bars returns `404`. |
+| `interval` | `day` or `week`. Any other value returns `400`. |
+
+## Indicators
+
+| Field | Method |
+| --- | --- |
+| `sma_20`, `sma_50`, `sma_200` | Simple moving averages of the close |
+| `ema_12`, `ema_26` | Exponential moving averages seeded with a simple average |
+| `rsi_14` | 14-period Wilder RSI, 0 to 100 |
+| `macd`, `macd_signal`, `macd_histogram` | EMA 12 minus EMA 26, its 9-period EMA, and their difference |
+| `bollinger_upper`, `bollinger_middle`, `bollinger_lower` | 20-period simple average plus and minus 2 standard deviations |
+| `atr_14` | 14-period Wilder Average True Range |
+| `high_52w`, `low_52w`, `pct_from_52w_high` | High and low of the last 252 daily or 52 weekly bars, and the latest close's distance from the high in percent |
+| `avg_volume_20d`, `relative_volume` | Mean share volume of the last 20 bars, and the latest bar's volume as a multiple of it |
+| `return_1d_pct` to `return_1y_pct` | Trailing close-to-close returns in percent over 1, 5, 21, 63, 126 and 252 sessions; on `week`, `return_1w_pct` to `return_1y_pct` span 1, 4, 13, 25 and 50 weeks and `return_1d_pct` is `null` |
+
+An indicator is `null` while too few bars exist, such as `sma_200` for a stock with under 200 sessions. `latest_date` is the newest bar's date; on `week` it is the first session of the newest week, which may still be in progress. For crypto pairs, see [Crypto Technical Indicators](/crypto/technical-indicators); for one company's price, technicals and fundamentals together, see the [Company Dossier](/companies/dossier).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/prices/technicals",
+    headers=headers,
+    params={"ticker": "AAPL", "interval": "day"},
+).json()
+
+t = answer["technicals"]
+trend = "above" if t["sma_200"] is not None and t["latest_close"] > t["sma_200"] else "below"
+print(answer["ticker"], t["latest_date"], "close:", t["latest_close"], f"({trend} SMA 200)")
+print("RSI-14:", t["rsi_14"], "MACD histogram:", t["macd_histogram"], "ATR-14:", t["atr_14"])
+print("From 52-week high %:", t["pct_from_52w_high"], "Relative volume:", t["relative_volume"])
+print("Returns %: 1M", t["return_1m_pct"], "3M", t["return_3m_pct"], "1Y", t["return_1y_pct"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prices/technicals?ticker=MSFT&interval=week"
+```

@@ -1,0 +1,62 @@
+---
+title: "Crypto Whale & Large Trades Tape API"
+sidebarTitle: "Large trades"
+description: "Stream high-notional crypto whale executions filtered by minimum USD size, side and lookback hours across major crypto spot and perpetual venues."
+keywords: ["crypto large trades API", "crypto whale trades API", "whale executions API", "high notional crypto trades", "taker whale flow", "OKX Binance Bybit Hyperliquid", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/large-trades"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns high-notional aggressive crypto executions that meet or exceed `min_notional_usd` across OKX, Binance, Bybit, and Hyperliquid spot and perpetual markets. Results arrive in `large_trades`, newest first.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `okx` (default), `binance`, `bybit`, and `hyperliquid` |
+| Default ticker | `BTC-USDT-SWAP` on OKX, `perpetual:BTCUSDT` on Binance and Bybit, `BTC-USDC-SWAP` on Hyperliquid |
+| Supported quotes | USD, USDT, and USDC; non-dollar quote markets return `400` |
+| Notional floor | `min_notional_usd` default `100000` ($100,000 USD), minimum `0`, truncated to whole dollars |
+| Window and limit | `lookback_hours` from `1` to `168` hours (default `24`, above `168` returns `400`); `limit` from `1` to `100` (default `50`) |
+| History | Full stored archive on OKX swaps; OKX spot, Hyperliquid perpetuals, and Binance and Bybit since 23 November 2026 |
+| MCP tool | `list_crypto_large_trades` on the [data API MCP server](/mcp-server) |
+
+## Execution aggregation and ticker formats
+
+How each execution is measured depends on the venue and market type.
+
+- **OKX contracts.** On OKX perpetual swaps and futures, fills that share a millisecond timestamp, taker side, and execution price are summed back into the originating taker order before applying `min_notional_usd`.
+- **OKX spot, Binance, Bybit, and Hyperliquid.** Each row is an individual tape trade whose `price * size_base` is at least `min_notional_usd`, deduplicated by `(time, id)`.
+- **Instrument IDs.** Pass `BTC-USDT-SWAP` or `BTC-USDT` on OKX, `BTC-USDC-SWAP` on Hyperliquid, and `perpetual:BTCUSDT` or `spot:BTCUSDT` on Binance and Bybit. Bare Binance or Bybit symbols such as `BTCUSDT` also work with `market_type` (`spot`, `swap`, `futures`, or `option`).
+- **Response fields.** Each entry in `large_trades` returns `id`, `ticker`, `base_currency`, `side` (taker aggressor `buy` or `sell`), `price`, `size_base`, `notional_usd` (rounded to two decimal places), and `time` (UTC ISO 8601).
+- **Related endpoints.** For complete tick-by-tick trade prints, see [`/crypto/trades`](/crypto/trades). For aggregated taker delta and price-level clusters, see [`/crypto/order-flow`](/crypto/order-flow) and [`/crypto/footprint`](/crypto/footprint-charts). For forced unwinds, see [`/crypto/liquidations`](/crypto/liquidations).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/large-trades",
+    headers=headers,
+    params={
+        "exchange": "binance",
+        "ticker": "perpetual:BTCUSDT",
+        "min_notional_usd": 250000,
+        "lookback_hours": 24,
+        "limit": 50,
+    },
+).json()
+
+buy_usd = sum(t["notional_usd"] for t in resp["large_trades"] if t["side"] == "buy")
+sell_usd = sum(t["notional_usd"] for t in resp["large_trades"] if t["side"] == "sell")
+print(resp["exchange"], resp["ticker"], "count:", len(resp["large_trades"]), "buy USD:", round(buy_usd, 2), "sell USD:", round(sell_usd, 2))
+```
+
+```bash
+# OKX BTC perpetual executions of $500,000 or more over the last 48 hours
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/large-trades?exchange=okx&ticker=BTC-USDT-SWAP&min_notional_usd=500000&lookback_hours=48&limit=25"
+```

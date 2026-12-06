@@ -1,0 +1,47 @@
+---
+title: "DEX Volume API: Spot, Aggregators & Options"
+sidebarTitle: "DEX volumes"
+description: "Rank DEXs, DEX aggregators, perpetual aggregators and on-chain options by 24-hour to all-time volume, with each protocol's changes and market share."
+keywords: ["DEX volume API", "decentralized exchange volume", "DEX aggregator volume", "on-chain options volume"]
+openapi: "openapi.yaml GET /defi/dex-volumes"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint ranks protocols by trading volume in one market: spot DEXs, DEX aggregators, perpetuals routed through aggregators, or on-chain options by notional or premium. Each protocol carries its 24-hour, 7-day, 30-day, one-year and all-time volume, the changes over 1, 7 and 30 days, and its share of the market's 24-hour volume.
+
+`totals` sums the whole market. Filter by chain or category, or search by name.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | `spot`, `aggregators`, `perps_aggregators`, `options_notional`, `options_premium` |
+| Windows | 24 hours, 7 days, 30 days, 1 year and all time |
+| Results | Up to 500 protocols; 50 by default |
+| MCP tool | `list_defi_dex_volumes` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/defi/dex-volumes",
+    headers=headers,
+    params={
+        "market": "spot",
+        "chain": "Solana",
+        "limit": 20,
+    },
+).json()
+print(answer["totals"])
+for protocol in answer["protocols"]:
+    print(protocol["name"], protocol["volume_24h_usd"], protocol["share_24h_pct"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/dex-volumes?market=spot&chain=Solana&limit=20"
+```

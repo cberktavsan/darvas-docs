@@ -1,0 +1,65 @@
+---
+title: "Crypto Volume Profile, POC & Value Area API"
+sidebarTitle: "Volume profile"
+description: "Compute session and rolling crypto volume profiles with Point of Control (POC), Value Area High/Low (VAH/VAL) and buy/sell volume per price bin."
+keywords: ["session volume profile API", "volume at price data", "point of control API", "value area high low", "OKX perpetual volume profile", "taker delta by price", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/volume-profile"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns session volume profiles of an OKX perpetual swap, built from every trade Darvas records. For each UTC day, week or calendar month, it gives the taker buy and sell notional, delta and trade count of each price bucket, the session totals, the point of control and the 70 percent value area. By default the open session also includes its newest trades that the stored buckets do not hold yet.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | OKX perpetual swaps such as `BTC-USDT-SWAP` (default) and `ETH-USDT-SWAP`; other tickers return `400` |
+| Sessions | `period`: `1D` (default, a UTC day), `1W` (a week from Monday) or `1M` (a calendar month) |
+| Bucket size | `resolution`: `fine`, `medium` (default) or `coarse`, scaled to the market's volatility |
+| History | `periods` from `1` to `30` sessions (default `1`), ending with the session that holds `period_start` |
+| Value area | 70 percent of each session's notional |
+| MCP tool | `get_crypto_volume_profile` on the [data API MCP server](/mcp-server) |
+
+## Sessions, buckets and value area
+
+- **Choosing sessions.** `period_start` is any moment of the newest session to return, as ISO 8601, a UTC date (`2026-11-24`) or Unix milliseconds; without it, the newest session is the current one. `period=1D&periods=7` returns the seven days ending with that day.
+- **Session totals.** Each entry in `profiles` (oldest first) carries `period_start`, `period_end`, `bucket_size`, `buy_notional_usd`, `sell_notional_usd`, `total_notional_usd`, `delta_notional_usd` (bought less sold) and `trade_count`.
+- **Point of control and value area.** `poc_price` is the middle of the bucket with the most notional. The value area starts at that bucket and adds the larger neighbour above or below until 70 percent of the session's notional is inside; `value_area_high` is the top of its highest bucket and `value_area_low` the bottom of its lowest. All three are `null` for a session without trades.
+- **Buckets.** `buckets` lists the session's price buckets lowest first, each with `price_from`, `price_to`, the four notional fields in USD and `trade_count`.
+- **Live tail.** `include_live_tail=false` returns only what the stored buckets hold, which keeps the open session stable between calls.
+
+For a profile of any time range on other exchanges or a Darvas aggregated pair, see [`/crypto/volume-profile/fixed-range`](/crypto/fixed-range-volume-profile). For time-based market profile structure, see [`/crypto/tpo`](/crypto/tpo-market-profile). The same fine buckets rank the busiest zones in [`/crypto/large-trades/zones`](/crypto/whale-trade-zones), and per-bar taker volume by price is in [`/crypto/footprint`](/crypto/footprint-charts).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+vp = requests.get(
+    "https://api.darvas.app/v1/crypto/volume-profile",
+    headers=headers,
+    params={"ticker": "BTC-USDT-SWAP", "period": "1D", "periods": 5, "resolution": "fine"},
+).json()
+
+for profile in vp["profiles"]:
+    print(
+        profile["period_start"][:10],
+        "POC:", profile["poc_price"],
+        "VAL:", profile["value_area_low"],
+        "VAH:", profile["value_area_high"],
+        "delta USD:", profile["delta_notional_usd"],
+    )
+
+today = vp["profiles"][-1]
+busiest = sorted(today["buckets"], key=lambda b: b["total_notional_usd"], reverse=True)[:3]
+for bucket in busiest:
+    print(bucket["price_from"], bucket["price_to"], bucket["total_notional_usd"], bucket["trade_count"])
+```
+
+```bash
+# Four weekly ETH perpetual profiles ending with the week of 24 November 2026, stored buckets only
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/volume-profile?ticker=ETH-USDT-SWAP&period=1W&periods=4&period_start=2026-11-24&resolution=coarse&include_live_tail=false"
+```

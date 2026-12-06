@@ -1,0 +1,44 @@
+---
+title: "Prediction Market Detail API: Odds & Rules"
+sidebarTitle: "Market detail"
+description: "Get one Polymarket or Kalshi market: resolution rules, every outcome's price, its event's outcomes, spread, volume, open interest and probability history."
+keywords: ["Polymarket API", "Kalshi API", "prediction market odds", "event contract history"]
+openapi: "openapi.yaml GET /prediction-markets/markets/{id}"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns one Polymarket or Kalshi market by its id: the resolution rules and sources, every outcome's price, the other outcomes of its event, the best bid and ask with the spread in basis points of the $1 payout, volume, open interest, the taker fee rate and the probability history over the chosen window.
+
+The id is a Polymarket market id, condition id or slug, or a Kalshi market ticker, as [`/prediction-markets`](/prediction-markets/markets) lists them.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `polymarket` and `kalshi` |
+| History | `none`, `1d`, `1w` (default), `1m` or `max` |
+| Prices | Probabilities from 0 to 1 and in percent |
+| MCP tool | `get_prediction_market` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/prediction-markets/markets/KXRECSSNBER-27",
+    headers=headers,
+    params={
+        "history": "1m",
+    },
+).json()
+print(answer["market"])
+print(len(answer["price_history"]["points"]), "points")
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prediction-markets/markets/KXRECSSNBER-27?history=1m"
+```

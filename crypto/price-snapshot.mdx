@@ -1,0 +1,55 @@
+---
+title: "Live Crypto Price Snapshot API (Multi-Venue)"
+sidebarTitle: "Price snapshot"
+description: "Get the latest spot or perpetual contract price, 24h change, high, low and volume for any supported crypto symbol on a single or composite venue."
+keywords: ["crypto price snapshot API", "real-time crypto price API", "BTC-ALLUSD", "aggregated crypto quote", "inverse crypto price", "crypto ratio price", "MCP crypto data", "crypto spot price"]
+openapi: "openapi.yaml GET /crypto/prices/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns the latest minute close of a crypto instrument or Darvas aggregated pair, the current UTC day's OHLCV candle so far, and the change since the UTC day opened.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` combines every primary exchange listing the pair, including `ALLUSD` pairs (`BTC-ALLUSD`, `BTC-ALLUSD-SWAP`), with optional `venues` filtering |
+| Single exchanges | `okx` (default), `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Formulas | Inverses, ratios, spreads and arithmetic over listed crypto instruments, typed (`USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT`, `COINBASE:BTCUSD - BINANCE:BTCUSDT`) or canonical (`1 / [okx:BTC-USDT-SWAP]`), on `exchange=formula` |
+| Price basis | `price` is the close of the newest minute, open minute included; `day_change` and `day_change_percent` compare it with the current UTC day's open |
+| MCP tool | `get_crypto_price_snapshot` on the [data API MCP server](/mcp-server) |
+
+With `exchange=darvas`, the `snapshot` object includes `constituents` (every exchange the pair combines) and `venues` (the comma-separated subset requested, or `null` when all constituents are combined). Sending `venues` with a single exchange returns `400`.
+
+A formula `ticker` such as `USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT` or `1 / [okx:BTC-USDT-SWAP]` answers on `exchange` `formula` with `market_type` `synthetic`, the canonical formula as `ticker`, a `display_symbol` and its `legs`. `price` is the formula of the newest minute every leg holds, and the day's candle is the formula of the legs' UTC day candles. Every leg is a listed crypto instrument; a CFD or partner broker leg returns `400`. [`/crypto/prices`](/crypto/prices#inverse-ratio-and-spread-formulas) explains the formula syntax.
+
+Use [`/crypto/tickers`](/crypto/tickers) to find valid IDs, [`/crypto/prices`](/crypto/prices) for historical candles and [`/crypto/indicators`](/crypto/technical-indicators) for technicals.
+
+## Examples
+
+```bash
+# How much BTC one USDT buys: the inverse of BTC/USDT
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/prices/snapshot?ticker=USDTBTC&exchange=formula"
+
+# Aggregated BTC spot price across all USD, USDT and USDC exchanges
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/prices/snapshot?ticker=BTC-ALLUSD&exchange=darvas"
+
+# Aggregated BTC perpetual snapshot limited to Binance, Bybit and OKX
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/prices/snapshot?ticker=BTC-USDT-SWAP&exchange=darvas&venues=binance,bybit,okx"
+```
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+snap = requests.get(
+    "https://api.darvas.app/v1/crypto/prices/snapshot",
+    headers=headers,
+    params={"ticker": "BTC-USD", "exchange": "coinbase"},
+).json()["snapshot"]
+print(snap["price"], snap["day_change_percent"], snap["volume"])
+```

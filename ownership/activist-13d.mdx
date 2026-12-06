@@ -1,0 +1,96 @@
+---
+title: "Activist Investor Schedule 13D Stakes API"
+sidebarTitle: "Activist stakes (13D)"
+description: "Monitor activist investor campaigns from SEC Schedule 13D filings, including reporting group, stake percentage, acquisition purpose and filing links."
+keywords: ["activist investors", "Schedule 13D"]
+openapi: "openapi.yaml GET /activist-ownership"
+hideApiMarker: true
+---
+
+## Overview
+
+Track activist campaigns from SEC Schedule 13D and 13D/A XML filings under the `activist_owners` response key. Every row isolates one reporting person within an active ownership stake, preserving exact voting power, dispositive power, share counts, ownership percentage and the narrative Item 4 disclosure.
+
+For combined active and passive 5% ownership records, query [Beneficial Ownership](/ownership/beneficial-13d-13g). This dedicated activist route excludes passive Schedule 13G filings so event-driven monitors receive only stakes filed with active intent.
+
+| Coverage | Details |
+| --- | --- |
+| Filing forms | `SCHEDULE 13D` (initial campaign) and `SCHEDULE 13D/A` (amendments) |
+| Data source | Structured SEC EDGAR XML submissions required since December 2024 |
+| Latency | Indexed within about one minute of EDGAR acceptance |
+| Pagination | Up to 100 rows per page; `limit` traverses cursor pages up to 10,000 rows |
+| MCP tool | `list_activist_owners` on the [data API MCP server](/mcp-server) |
+
+## Schedule 13D versus Schedule 13G thresholds
+
+Section 13(d) of the Securities Exchange Act requires any investor or coordinated group that acquires beneficial ownership above 5% of a registered voting equity class to file a Schedule 13D unless the holder qualifies for the shorter passive Schedule 13G regime.
+
+- **Control or influence trigger.** Crossing 5% while intending to influence board composition, capital allocation, strategic alternatives or corporate governance mandates Schedule 13D disclosure within five business days of the triggering `event_date`.
+- **Passive-to-active conversion.** A qualified institutional or passive investor already reporting on Schedule 13G must convert to Schedule 13D if its intent shifts toward activism or if an exempt passive stake exceeds 20% of the class.
+- **Joint group reporting.** When an activist fund, general partner and portfolio manager file jointly as a reporting group, each reporting entity receives its own row with separate sole and shared voting totals so you can avoid double-counting shares across affiliated entities.
+
+## Parameters
+
+Provide one target identifier (`ticker`, `cik` or `filer_cik`), or omit all three to scan recent activist filings market-wide.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `ticker` | string | Target company ticker symbol. Returns activist stakes held in that issuer. |
+| `cik` | string | Target company SEC CIK. Useful when tracking issuers with historical ticker changes. |
+| `filer_cik` | string | Activist investor or reporting fund CIK. Returns every company where that filer holds a 13D stake. |
+| `history` | boolean | Defaults to `false` (latest filing per stake). Set `true` to return the initial 13D plus every sequential 13D/A amendment. |
+| `filing_date` | string | Exact SEC acceptance date (`YYYY-MM-DD`). |
+| `filing_date_gte`, `filing_date_lte`, `filing_date_gt`, `filing_date_lt` | string | Date bounds on `filing_date` to isolate campaigns filed inside an event window. |
+| `limit` | integer | Maximum rows returned across paginated calls, up to 10,000. |
+| `cursor` | string | Pagination token returned in `next_cursor` for continuing large scans. |
+
+## Amendment timelines and Item 4 purpose disclosures
+
+Activist campaigns rarely end with the initial filing. Under SEC rules, a reporting person must file a `SCHEDULE 13D/A` amendment within two business days after any material change, including acquiring or disposing of 1% or more of the equity class or changing strategic plans.
+
+1. **Tracking campaign progression.** Request `history=true` and sort by `amendment_number` or `filing_date` to inspect how `percent_of_class` builds from initial entry to board settlement or full exit.
+2. **Reading Item 4 (`purpose_of_transaction`).** This field stores the filer's stated intent verbatim, ranging from routine investment language to demands for board representation, spin-offs, management replacement, share buybacks or an outright sale of the company.
+3. **Separating voting and economic control.** Compare `sole_voting_power` and `shared_voting_power` against `sole_dispositive_power` and `shared_dispositive_power` to see whether the activist can vote shares directly in a proxy contest or shares discretion across managed accounts.
+
+## Response fields
+
+| Field | Description |
+| --- | --- |
+| `ticker`, `issuer_name`, `issuer_cik`, `issuer_cusip`, `security_class_title` | Target issuer identifiers and the specific voting equity class covered by the campaign. |
+| `filer_cik`, `reporting_person_name`, `reporting_person_cik`, `type_of_reporting_person` | Reporting entity details and SEC filer classification code (such as `IN`, `PN`, `IA` or `CO`). |
+| `form_type`, `is_amendment`, `amendment_number`, `is_latest` | Distinguishes initial `SCHEDULE 13D` filings from numbered `SCHEDULE 13D/A` updates and flags the current state. |
+| `filing_date`, `event_date`, `accession_number`, `filing_url` | SEC acceptance date, triggering transaction date, accession identifier and direct EDGAR index link. |
+| `aggregate_amount_beneficially_owned`, `percent_of_class` | Total shares beneficially owned by the reporting person and resulting percentage of the class. |
+| `sole_voting_power`, `shared_voting_power`, `sole_dispositive_power`, `shared_dispositive_power` | Breakdown of direct versus shared voting and sale authority across the stake. |
+| `purpose_of_transaction` | Full Item 4 narrative text describing the activist's strategic objectives and proposed actions. |
+
+## Analyst workflows and examples
+
+### Inspect a campaign timeline and Item 4 changes
+
+Fetch every amendment for one company to track stake accumulation and spot when Item 4 language escalates from passive discussion to proxy proposals.
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/activist-ownership?ticker=VANI&history=true"
+```
+
+### Monitor new activist campaigns across all issuers
+
+Poll daily with `filing_date_gte` and filter for `is_amendment == False` to surface fresh initial Schedule 13D entries before full media coverage.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/activist-ownership",
+    headers=headers,
+    params={"filing_date_gte": "2026-11-01", "limit": 100},
+).json()
+
+for row in resp["activist_owners"]:
+    if not row["is_amendment"]:
+        print(row["filing_date"], row["ticker"], row["reporting_person_name"], f'{row["percent_of_class"]}%')
+```

@@ -1,0 +1,26 @@
+---
+title: "BEA GDP & National Accounts Series IDs API"
+sidebarTitle: "GDP series"
+description: "List all 12 official BEA GDP, GDI, corporate profits and personal income series identifiers accepted by the Darvas US GDP and Income Data API."
+openapi: "openapi.yaml GET /macro/gdp/series"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+The ids to pass as `series`, with their units and BEA code.
+
+| Coverage | Details |
+| --- | --- |
+| Series | All 12 BEA national accounts series IDs accepted by [GDP & Income](/macro/gdp-income) |
+| Fields | Series ID, title, units, frequency, first date and BEA code |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_gdp_series` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/gdp/series"
+```

@@ -1,0 +1,46 @@
+---
+title: "Real-Time SEC Filings Feed API"
+sidebarTitle: "Filings feed"
+description: "Stream SEC filings of every company, newest first, with every party, filtered by form, 8-K item number and SEC sector, and a link to each filing's items."
+keywords: ["SEC filings feed API", "EDGAR real-time feed", "8-K feed", "latest SEC filings"]
+openapi: "openapi.yaml GET /filings/feed"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists SEC filings of every company, newest first, one row per accession number with every party: filer, issuer, reporting owner and subject company. `forms` keeps the forms you name (SC 13D and SCHEDULE 13D find both names of a schedule), `items` keeps the 8-Ks that report one of the item numbers, and `sector` the companies an SEC office reviews.
+
+Without a company or `start_date`, the feed covers the last 30 days. Each 8-K links its item texts through `items_url`.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Every form filed with SEC EDGAR |
+| Filters | Forms, 8-K item numbers, SEC sector, dates, ticker or CIK |
+| Pages | Up to 100 filings a page with `next_page_url` |
+| MCP tool | `list_filings_feed` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/filings/feed",
+    headers=headers,
+    params={
+        "forms": "8-K",
+        "items": "5.02",
+        "limit": 25,
+    },
+).json()
+for filing in answer["filings"]:
+    print(filing["accepted_at"], filing["ticker"], filing["form_type"], filing["item_codes"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/feed?forms=8-K&items=5.02&limit=25"
+```

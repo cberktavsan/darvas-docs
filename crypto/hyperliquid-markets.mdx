@@ -1,0 +1,53 @@
+---
+title: "Hyperliquid Perpetual Markets, Funding & OI"
+sidebarTitle: "Hyperliquid markets"
+description: "Query live Hyperliquid perpetual markets with funding rates, open interest, mark prices, oracle spreads, 24h volume and full contract metadata."
+keywords: ["Hyperliquid API", "Hyperliquid perpetual markets", "Hyperliquid funding rate API", "Hyperliquid open interest", "on-chain perpetuals data", "DEX perp markets", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/hyperliquid/markets"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns a live snapshot of perpetual contracts trading on Hyperliquid, with mark price, oracle index price, 24-hour change, hourly funding rate, open interest in base units and USD, rolling 24-hour notional volume, mark-oracle premium, and maximum leverage.
+
+| Coverage | Details |
+| --- | --- |
+| Exchange | `hyperliquid` (all active Hyperliquid perpetual contracts) |
+| Ticker filter | Optional `ticker` base symbol such as `BTC`, `ETH`, or `SOL` (case-insensitive exact match) |
+| Ranking | `sort` by `volume_24h` (default), `open_interest`, `funding_rate`, or `day_change_pct` |
+| Row limit | `limit` from `1` to `200` markets (default `50`) |
+| Freshness | Live exchange universe snapshot cached for 30 seconds |
+| MCP tool | `list_hyperliquid_markets` on the [data API MCP server](/mcp-server) |
+
+## Sorting rules and market fields
+
+Use `sort` to scan the active perpetual universe in one request without fetching per-ticker endpoints.
+
+- **Absolute-magnitude sorting.** `volume_24h` and `open_interest` sort descending by `volume_24h_usd` and `open_interest_usd`. `funding_rate` and `day_change_pct` sort descending by absolute value, so deeply negative funding rates and sharp selloffs rank alongside positive extremes.
+- **Pricing and funding fields.** Each row in `markets` returns `ticker`, `mark_price`, `oracle_price`, `prev_day_price`, `day_change_pct` (percentage change from `prev_day_price` to `mark_price`), `funding_rate` (current hourly rate), `premium` (mark-to-oracle basis), and `max_leverage`.
+- **Open interest and volume.** `open_interest` is reported in base asset contracts, `open_interest_usd` equals `open_interest * mark_price` rounded to two decimal places, and `volume_24h_usd` reports rolling 24-hour USD notional turnover.
+- **Related endpoints.** For historical Hyperliquid candles, see [`/crypto/prices`](/crypto/prices) with `exchange=hyperliquid`. For Hyperliquid trade prints, order flow, and large executions, see [`/crypto/trades`](/crypto/trades), [`/crypto/order-flow`](/crypto/order-flow), and [`/crypto/large-trades`](/crypto/large-trades). For CEX perpetual positioning, see [`/crypto/derivatives`](/crypto/derivatives).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/hyperliquid/markets",
+    headers=headers,
+    params={"sort": "funding_rate", "limit": 10},
+).json()
+
+for m in resp["markets"]:
+    print(m["ticker"], "mark:", m["mark_price"], "hourly funding:", m["funding_rate"], "OI USD:", m["open_interest_usd"])
+```
+
+```bash
+# Top 20 Hyperliquid perpetuals ranked by USD open interest
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/hyperliquid/markets?sort=open_interest&limit=20"
+```

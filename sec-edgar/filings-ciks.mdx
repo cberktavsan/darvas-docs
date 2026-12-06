@@ -1,0 +1,53 @@
+---
+title: "SEC EDGAR Filings Supported CIKs API"
+sidebarTitle: "Filings CIKs"
+description: "List all ten-digit SEC Central Index Key (CIK) numbers indexed in the SEC EDGAR Filings API to check coverage across operating and legacy filers."
+noindex: true
+keywords: ["EDGAR CIK list", "SEC filer CIKs", "bulk SEC filings download", "Central Index Key list", "MCP SEC filings", "AI agent EDGAR data"]
+openapi: "openapi.yaml GET /filings/ciks"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the SEC Central Index Keys (CIKs) of the companies whose filings [SEC Filings](/sec-edgar/filings) answers by `cik`: every filer SEC classes as an operating company and every filer with a ticker.
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `resource: "filings"` and `ciks`, sorted in ascending order |
+| Format | Ten-digit strings with leading zeros, such as `0000320193` |
+| Size | One response, no pagination, up to 100,000 CIKs |
+| Parameters | None |
+| MCP tool | `list_filings_ciks` on the [data API MCP server](/mcp-server) |
+
+## Usage
+
+A CIK stays the same through renames and ticker changes, so loop over this list for bulk jobs, such as collecting every company's newest 10-K. `/filings?cik=` accepts the CIK with or without leading zeros. For tickers, use [SEC Filings Tickers](/sec-edgar/filings-tickers); the list matches [Company Facts CIKs](/companies/ciks).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1"
+
+ciks = requests.get(f"{base}/filings/ciks", headers=headers).json()["ciks"]
+print(len(ciks), "CIKs")
+
+# Newest 10-K of the first few companies.
+for cik in ciks[:5]:
+    answer = requests.get(
+        f"{base}/filings",
+        headers=headers,
+        params={"cik": cik, "filing_type": "10-K", "limit": 1},
+    )
+    filings = answer.json().get("filings", []) if answer.ok else []
+    print(cik, filings[0]["filing_date"] if filings else "no 10-K")
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/ciks"
+```

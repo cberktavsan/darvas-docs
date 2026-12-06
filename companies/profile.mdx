@@ -1,0 +1,64 @@
+---
+title: "Company Profile & SEC Entity Facts API"
+sidebarTitle: "Company profile"
+description: "Look up a company's SEC profile by ticker or CIK across about 994,000 filers: name, SIC industry, exchange, location and every ticker it traded under."
+keywords: ["company profile API", "CIK lookup", "ticker to CIK"]
+openapi: "openapi.yaml GET /company/facts"
+hideApiMarker: true
+---
+
+## Overview
+
+The profile SEC holds for a company, built from its submissions record. Query by `ticker` or `cik`; when both are sent, `cik` takes precedence.
+
+| Coverage | Details |
+| --- | --- |
+| Companies | Every SEC filer, about 994,000, delisted ones included |
+| Tickers | The current SEC list, plus tickers seen on Forms 3, 4 and 5 since 2006 |
+| Updated | Within about a minute of the company's next filing |
+| MCP tool | `get_company_facts` on the [data API MCP server](/mcp-server) |
+
+Delisted and acquired companies remain queryable by their CIK or historical ticker, which lets backtests resolve identifiers without survivorship bias.
+
+## Parameters
+
+Send either `ticker` or `cik` to identify the issuer.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `ticker` | string | Stock ticker symbol, case-insensitive. Share classes accept a dot or a dash, such as `BRK.B` or `BRK-B`. |
+| `cik` | string | SEC Central Index Key, with or without leading zeros. Takes precedence when both `ticker` and `cik` are provided. |
+
+## Response fields
+
+The endpoint returns a `company_facts` object containing the current profile and ticker history.
+
+| Field | Description |
+| --- | --- |
+| `ticker`, `name`, `cik` | Resolved ticker, legal name SEC holds, and ten-digit zero-padded CIK. |
+| `exchange`, `is_active` | Exchange of the chosen ticker, and whether SEC listed one of the company's tickers in the last seven days. |
+| `industry`, `sic_code`, `sic_industry`, `sic_sector` | Industry name, four-digit SIC code, SEC description of the code, and SIC division. |
+| `sector`, `entity_type`, `category` | SEC review office, entity type, and filer status such as large accelerated filer. |
+| `fiscal_year_end`, `state_of_incorporation`, `ein`, `lei` | Fiscal year end in `MMDD` format, incorporation jurisdiction, Employer Identification Number, and Legal Entity Identifier. |
+| `location`, `addresses`, `phone`, `website_url`, `investor_website_url` | Business location, mailing and business addresses, phone number, and company URLs reported to SEC. |
+| `former_names`, `tickers` | Earlier legal names with date ranges, and every ticker observed for the company with `first_seen` and `last_seen` dates. |
+| `sec_filings_url`, `profile_updated_at` | Link to the issuer's EDGAR page and the UTC timestamp when Darvas first saw this version of the profile. |
+
+## Examples
+
+Look up an active issuer by ticker or a delisted company by CIK.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/company/facts"
+
+apple = requests.get(url, headers=headers, params={"ticker": "AAPL"}).json()["company_facts"]
+print(apple["name"], apple["sic_industry"], apple["fiscal_year_end"])
+
+# A CIK finds companies that no longer trade.
+lehman = requests.get(url, headers=headers, params={"cik": "806085"}).json()["company_facts"]
+print(lehman["name"], lehman["is_active"], [t["ticker"] for t in lehman["tickers"]])
+```

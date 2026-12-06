@@ -1,0 +1,68 @@
+---
+title: "Crypto Open Interest Scanner & Surge API"
+sidebarTitle: "Open interest scanner"
+description: "Rank OKX perpetual and futures contracts by open interest percent change from 5m to 1D bars with minimum OI, 24h volume and momentum filters."
+keywords: ["open interest change API", "OI buildup scanner", "crypto OI screener", "perpetual open interest ranking", "OI accumulation distribution", "AI agent derivatives scan", "MCP crypto data"]
+openapi: "openapi.yaml POST /crypto/derivatives/oi-scan"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint ranks OKX perpetual swap or futures contracts by how much their open interest built up or decayed over the chosen bar window. Send the filters as a JSON body by `POST`; each row returns the contract's open interest in USD, its change in USD and percent, 24-hour volume, last price and a `direction` label.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | `market_type`: `swap` (default) or `futures` |
+| Window | `timeframe`: `5m`, `15m`, `1H` (default), `4H` or `1D`, the bar over which open interest change is measured |
+| Filters | `min_oi_usd`, `min_vol_usd_24h` and `min_abs_oi_delta_pct`, all optional |
+| Sort | `sort_by`: `oi_delta_pct` (default), `oi_usd`, `oi_delta_usd`, `vol_usd_24h` or `last`; `sort_order`: `desc` (default) or `asc` |
+| Results | `limit` from `1` to `100` (default `25`) |
+| MCP tool | `scan_crypto_oi_change` on the [data API MCP server](/mcp-server) |
+
+## Filters and fields
+
+- **Filters.** `min_oi_usd` and `min_vol_usd_24h` drop contracts below that open interest or 24-hour volume in USD. `min_abs_oi_delta_pct` keeps moves of at least that size either way, in percent: `1.5` means 1.5 percent. A field the schema does not list returns `400`.
+- **Ranking.** `sort_order: "desc"` on `oi_delta_pct` puts the strongest buildup first; `asc` puts the strongest decay first.
+- **Rows.** Each result has `ticker` (such as `BTC-USDT-SWAP`), `oi_usd`, `oi_delta_usd` and `oi_delta_pct` (in percent, rounded to four places), `vol_usd_24h` and `last`.
+- **Direction.** `direction` is `accumulation` when `oi_delta_pct` is above zero, `distribution` below zero and `flat` at zero.
+- **Freshness.** `as_of` is when Darvas produced the answer; identical scans may be served from a cache for up to a minute. A filter the exchange rejects returns `400`, and an outage returns `503`.
+
+For one contract's open interest, funding and long/short history, see [`/crypto/derivatives`](/crypto/derivatives). To combine open interest with technical conditions, see [`/crypto/screener`](/crypto/screener). For estimated liquidation levels of a contract, see [`/crypto/liquidations/heatmap`](/crypto/liquidation-heatmap).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.post(
+    "https://api.darvas.app/v1/crypto/derivatives/oi-scan",
+    headers=headers,
+    json={
+        "market_type": "swap",
+        "timeframe": "1H",
+        "min_oi_usd": 10_000_000,
+        "min_vol_usd_24h": 25_000_000,
+        "min_abs_oi_delta_pct": 1.5,
+        "sort_by": "oi_delta_pct",
+        "sort_order": "desc",
+        "limit": 25,
+    },
+)
+resp.raise_for_status()
+scan = resp.json()
+
+print("As of:", scan["as_of"])
+for row in scan["results"]:
+    print(row["ticker"], row["direction"], f'{row["oi_delta_pct"]}%', "OI USD:", row["oi_usd"], "last:", row["last"])
+```
+
+```bash
+# Strongest 4-hour open interest decay among perpetuals with at least 50M USD of open interest
+curl -X POST "https://api.darvas.app/v1/crypto/derivatives/oi-scan" \
+  -H "X-API-KEY: $DARVAS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"market_type":"swap","timeframe":"4H","min_oi_usd":50000000,"sort_by":"oi_delta_pct","sort_order":"asc","limit":10}'
+```

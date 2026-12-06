@@ -1,0 +1,56 @@
+---
+title: "Corporate Debt Maturity Schedule API (SEC)"
+sidebarTitle: "Debt schedule"
+description: "Build a five-year plus thereafter corporate debt maturity ladder from SEC XBRL disclosures, with debt balances, weighted-average maturity and source tags."
+keywords: ["debt maturity schedule API", "corporate debt ladder API", "weighted average debt maturity", "SEC XBRL debt disclosures", "credit analysis API", "SEC fundamentals MCP"]
+openapi: "openapi.yaml GET /financials/debt-schedule"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint builds a standardized five-year plus thereafter principal debt maturity schedule directly from SEC `us-gaap` and `ifrs-full` XBRL disclosures. Each filing entry in `debt_schedules` pairs maturity buckets (`year_1` through `year_5` and `thereafter`) with balance-sheet short-term, long-term, and total debt, percentage shares by bucket, estimated weighted-average maturity, and the exact XBRL tags used for every figure.
+
+| Coverage | Details |
+| --- | --- |
+| Company lookup | `ticker` (any case; ignored when `cik` is sent) or `cik` (with or without leading zeros); includes linked predecessor CIKs |
+| Filing cadence | `period` accepts `latest` (default), `annual` (`10-K`, `20-F`, `40-F` and amendments), or `quarterly` (`10-Q` and `10-Q/A`) |
+| Row limit | `limit` from `1` to `20` filings (default `4`), newest `report_date` first |
+| Currency | Primary 3-letter ISO currency reported in each filing (ties break to `USD`) |
+| MCP tool | `get_debt_schedule` on the [data API MCP server](/mcp-server) |
+
+## Maturity ladder math and auditability
+
+Companies report principal repayments and carrying debt under several XBRL concept names. Darvas normalizes them per filing while keeping full tag provenance in `source_tags`.
+
+- **`period=latest` selection.** Annual reports usually carry the full five-year maturity footnote while interim `10-Q` filings often report balance-sheet debt only. With `period=latest`, Darvas scans all periodic filings, deduplicates by `report_date` (preferring a filing with maturity buckets, then latest `filed` date), and returns filings that contain a maturity ladder when available, falling back to balance-only filings otherwise.
+- **Weighted-average maturity and shares.** `total_maturities` sums all non-null buckets from `year_1` through `thereafter`. `share_by_year` expresses each bucket as a percentage of `total_maturities` (two decimals). `weighted_average_maturity_years` weights reported buckets using fixed-income midpoints: `0.5` (`year_1`), `1.5` (`year_2`), `2.5` (`year_3`), `3.5` (`year_4`), `4.5` (`year_5`), and `7.5` years (`thereafter`).
+- **Debt balances versus principal maturities.** `short_term_debt`, `long_term_debt`, and `total_debt` reflect balance-sheet carrying amounts, which can differ from `total_maturities` because of unamortized discounts, issuance costs, or commercial paper outside the long-term principal schedule.
+- **Exact tag provenance.** `source_tags` records the exact `taxonomy:Tag` or composite expression behind each field, such as `us-gaap:CommercialPaper+us-gaap:LongTermDebtCurrent` or `computed:short_term_debt+long_term_debt`.
+- **Related endpoints.** Inspect raw underlying debt tags at [`/financials/xbrl-facts`](/financials/xbrl-facts) with `tag=LongTermDebt*`. Combine maturity walls with leverage ratios at [`/financial-metrics/snapshot`](/financials/metrics-snapshot) and full balance sheets at [`/financials/balance-sheets`](/financials/balance-sheets).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/financials/debt-schedule",
+    headers=headers,
+    params={"ticker": "AAPL", "period": "latest", "limit": 2},
+).json()
+
+latest = resp["debt_schedules"][0]
+print(latest["form"], latest["report_date"], latest["currency"], "WAM (yrs):", latest["weighted_average_maturity_years"])
+print("Total maturities:", latest["total_maturities"], "Total debt:", latest["total_debt"])
+print("Shares by year (%):", latest["share_by_year"])
+print("Year 1 tag:", latest["source_tags"]["year_1"])
+```
+
+```bash
+# Last 5 annual debt maturity schedules for Ford (F)
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financials/debt-schedule?ticker=F&period=annual&limit=5"
+```

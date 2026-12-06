@@ -1,0 +1,31 @@
+---
+title: "Business & Geographic Segment Revenue API"
+sidebarTitle: "Segment income"
+description: "Break down revenue, operating income and depreciation by business segment, product line and geography, as each 10-K or 10-Q reports them in SEC XBRL."
+noindex: true
+keywords: ["segment revenue", "geographic revenue"]
+openapi: "openapi.yaml GET /financials/income-statements/segments"
+hideApiMarker: true
+---
+
+## Overview
+
+A segment value is a fact the filing reports on the product or service axis (`product`), the geographical axis (`geography`) or the business segment axis (`segment`) alone, for its own period: revenue, operating income and depreciation on the income statement; assets, goodwill and long-lived assets on the balance sheet; capital expenditure on the cash flow statement. Labels are the filing's own, such as `iPhone`, `Other countries` or `Americas`. A line the filing does not break down is null. `annual` reads 10-K, 20-F and 40-F filings, `quarterly` 10-Q filings.
+
+**MCP tool:** `list_income_statement_segments` on the [data API MCP server](/mcp-server).
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.get(
+    "https://api.darvas.app/v1/financials/income-statements/segments",
+    headers=headers,
+    params={"ticker": "AAPL", "period": "annual", "limit": 4},
+).json()
+for period in body["income_statement_segments"]:
+    revenue = period["revenue"] or {"product": [], "geography": [], "segment": []}
+    for item in revenue["product"]:
+        print(period["fiscal_period"], item["label"], item["value"])
+```

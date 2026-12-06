@@ -1,0 +1,26 @@
+---
+title: "CFTC COT Futures Markets & Codes Directory"
+sidebarTitle: "COT markets"
+description: "List all 960+ futures markets in the CFTC Commitment of Traders API with CFTC market codes, Legacy/Disaggregated/TFF report types and date spans."
+openapi: "openapi.yaml GET /cot/markets"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+Every market with weeks, its `market_code` for [Commitments of Traders](/futures/commitment-of-traders), the reports that cover it and its first and last week. `search=bitcoin` keeps the markets whose name contains the text.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | All 960+ CFTC futures markets with weekly data in [Commitment of Traders](/futures/commitment-of-traders) |
+| Filter | Optional `search` substring on market name (for example `search=bitcoin`) |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_cot_markets` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/cot/markets?search=bitcoin"
+```

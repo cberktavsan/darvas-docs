@@ -1,0 +1,46 @@
+---
+title: "Crypto Basis & Futures Term Structure API"
+sidebarTitle: "Basis & term structure"
+description: "Read a coin's perpetual and dated futures basis on every venue, annualized, with the term structure, a constant-maturity basis and a spot spread matrix."
+keywords: ["crypto basis API", "futures term structure", "annualized basis", "constant maturity basis", "spot spread matrix"]
+openapi: "openapi.yaml GET /crypto/basis"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint reads one coin's basis on every venue. Each perpetual's mark price is measured against its index and annualized by its funding interval. Each dated future's basis is annualized to expiry, listed nearest expiry first as the term structure, and interpolated into a constant-maturity basis at `tenor_days`.
+
+With `include_spot`, the answer adds the spot price of the coin on every exchange Darvas stores, turned into dollars at the venues' USDT and USDC rates, with a spread matrix between every two venues and how far apart they are.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `okx`, `binance`, `bybit` and `hyperliquid`; futures where the venue lists them |
+| Tenor | 7 to 365 days; 90 by default |
+| Units | `_bps` basis points, `_pct` percent, annualized fields are simple annual rates |
+| MCP tool | `get_crypto_basis` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/basis",
+    headers=headers,
+    params={
+        "asset": "BTC",
+        "tenor_days": 90,
+    },
+).json()
+for perp in answer["perpetuals"]:
+    print(perp["venue"], perp["basis_bps"], perp["basis_annualized_pct"])
+print(answer["futures"]["constant_maturity"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/basis?asset=BTC&tenor_days=90"
+```

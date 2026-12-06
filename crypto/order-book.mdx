@@ -1,0 +1,122 @@
+---
+title: "Live L2 Crypto Order Book Depth & Spread API"
+sidebarTitle: "L2 order book"
+description: "Query live Level 2 crypto order book bids, asks, spread and depth imbalance from a single exchange or merged across multiple top crypto venues."
+keywords: ["aggregated crypto order book", "L2 order book data API", "crypto market depth API", "bid ask walls", "order book liquidity", "BTC-USDT-SWAP order book", "MCP crypto data", "AI agent market depth"]
+openapi: "openapi.yaml GET /crypto/order-book"
+hideApiMarker: true
+---
+
+## Overview
+
+Query the live Level 2 order book of any supported crypto spot or perpetual swap market. By default (`exchange=darvas`), Darvas reads every constituent exchange of a Darvas pair simultaneously and merges resting bids and asks price level by price level. Every quantity is normalized to the base asset, including OKX perpetual contracts converted from contract counts into coins.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated book | `darvas` (default) merges live OKX, Binance, Bybit and Hyperliquid books for a Darvas pair such as `BTC-USDT-SWAP` or `BTC-ALLUSD` |
+| Single exchanges | `okx`, `binance`, `bybit` and `hyperliquid` (Hyperliquid perpetuals only, capped at 20 levels per side) |
+| Market types | Spot and perpetual swap; dated futures and options return HTTP `400` |
+| Depth range | `depth` from `1` to `400` levels per side (default `50`), read from each constituent venue |
+| Computed summary | Best bid and ask, mid price, spread, four percentage depth bands and the five largest bid and ask walls |
+| MCP tool | `get_crypto_order_book` on the [data API MCP server](/mcp-server) |
+
+## Parameters
+
+Pass `ticker` for every call and refine aggregation, depth, price grouping or payload size with optional query parameters.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `ticker` | string | required | Darvas pair (such as `BTC-USDT-SWAP`) or exchange-native symbol (such as `perpetual:BTCUSDT`). |
+| `exchange` | string | `darvas` | Venue selector: `darvas` for merged cross-venue depth, or one of `okx`, `binance`, `bybit`, `hyperliquid`. |
+| `market_type` | string | inferred | Optional `spot` or `swap` disambiguator when a ticker string is ambiguous. |
+| `venues` | string | `null` | Comma-separated subset of exchanges to merge when `exchange=darvas`; rejected with `400` for single-exchange calls. |
+| `depth` | integer | `50` | Number of bid and ask levels to read per exchange and include in the response (`1` to `400`). |
+| `grouping` | number | `null` | Coarse price increment for bucketing levels, such as `10` for 10-dollar ticks on BTC. |
+| `include_levels` | string | `true` | Set `false` to omit raw `bids` and `asks` arrays while keeping all summary metrics and `sources`. |
+
+## Response fields
+
+### Top-of-book and spread
+
+Top-of-book fields summarize execution cost at the touch across the chosen venue or merged book:
+
+- `best_bid` and `best_ask`: highest bid price and lowest ask price in the active book.
+- `mid_price`: arithmetic midpoint between `best_bid` and `best_ask`.
+- `spread` and `spread_percent`: `best_ask - best_bid` and the spread as a percentage of `mid_price`. On a merged `darvas` book, `spread` can turn negative when one exchange's best bid sits above another exchange's best ask.
+
+### Depth bands and liquidity walls
+
+Depth summaries measure resting liquidity away from the mid price without scanning raw level arrays on the client:
+
+1. **Percentage depth bands (`depth`).** Four buckets covering `0.25%`, `0.5%`, `1%` and `2%` from `mid_price`. Each bucket reports `covered`, `bid_size` and `ask_size` in base coins, `bid_notional` and `ask_notional` in quote currency and `bid_share`. A side whose read levels end before the band's edge is `null` and the bucket's `covered` is `false`, so a partial sum never passes as full depth; `max_bid_depth_percent` and `max_ask_depth_percent` say how far the read levels reach. Raise the `depth` query parameter when wide bands need deeper exchange coverage.
+2. **Resting liquidity walls (`bid_walls`, `ask_walls`).** Lists up to the five largest price levels on each side with `price` and `size`, sorted by resting size so large support and resistance clusters stand out immediately.
+
+### Price level grouping and summary mode
+
+- **Price bucketing (`grouping`).** Bids round down and asks round up onto the requested step so grouped levels never cross each other. When omitted, native exchange ticks remain intact and the payload echoes `grouping: null`.
+- **Lightweight polling (`include_levels=false`).** Returns empty `bids: []` and `asks: []` arrays while preserving `best_bid`, `best_ask`, `depth`, `bid_walls`, `ask_walls`, `bid_levels`, `ask_levels` and `sources`.
+
+| Field | Description |
+| --- | --- |
+| `ticker`, `exchange`, `market_type`, `size_unit` | Resolved instrument, venue mode, market type (`spot` or `swap`) and `base` size unit. |
+| `constituents`, `venues` | Present for `exchange=darvas`: all constituent venues of the pair and the applied `venues` filter (`null` when unfiltered). |
+| `as_of`, `grouping` | UTC timestamp of the newest venue book read, plus the active price grouping increment or `null`. |
+| `bids`, `asks` | Ordered level arrays (best price first), each item containing `price`, `size` and `notional`. |
+| `bid_levels`, `ask_levels` | Total bid and ask levels present in the built book before any `include_levels=false` trimming. |
+| `sources` | Per-exchange diagnostics carrying `exchange`, `ticker`, `status`, `as_of`, best prices and level counts. |
+
+## Exchange sources and error handling
+
+### Source status codes
+
+Every element in `sources` reports how each constituent exchange contributed to the response:
+
+- `ok`: Darvas read the live exchange order book and merged its levels into the output.
+- `unavailable`: the exchange request failed at query time, so the merged book excludes that venue without failing the entire call.
+- `unsupported`: the instrument trades on that exchange, but Darvas does not collect live L2 books from that venue.
+
+### HTTP status responses
+
+1. `400 Bad Request`: invalid ticker, unsupported market type (such as dated futures or options), a `venues` filter on a non-`darvas` exchange, or a Darvas pair whose venues have no readable order books.
+2. `404 Not Found`: a single-exchange book returned an empty bid or ask side at the moment of the request.
+3. `503 Service Unavailable`: the requested single exchange failed, or every readable constituent exchange of a merged `darvas` pair failed simultaneously.
+
+### Related order-flow endpoints
+
+- Historical resting liquidity over time: [`/crypto/order-book/heatmap`](/crypto/order-book-heatmap)
+- Price-level aggressive volume and delta: [`/crypto/footprint`](/crypto/footprint-charts) and [`/crypto/order-flow`](/crypto/order-flow)
+- Instrument discovery and Darvas pair definitions: [`/crypto/tickers`](/crypto/tickers)
+
+## Examples
+
+### Merged book with price grouping
+
+Read a 200-level aggregated `BTC-USDT-SWAP` book grouped onto 10-dollar ticks and inspect depth imbalance, venue status and resting walls.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+book = requests.get(
+    "https://api.darvas.app/v1/crypto/order-book",
+    headers=headers,
+    params={"ticker": "BTC-USDT-SWAP", "depth": 200, "grouping": 10},
+).json()
+
+print("Mid:", book["mid_price"], "Spread %:", book["spread_percent"])
+for band in book["depth"]:
+    print(f'{band["percent"]}% band: bid {band["bid_size"]} / ask {band["ask_size"]}, bid share {band["bid_share"]}')
+for source in book["sources"]:
+    print(source["exchange"], source["status"], source["bid_levels"], source["ask_levels"])
+print("Largest bid wall:", book["bid_walls"][0], "Largest ask wall:", book["ask_walls"][0])
+```
+
+### Single-exchange summary without raw levels
+
+Poll spread, depth bands and top walls across 400 levels of Binance `BTCUSDT` perpetual while omitting the raw level lists for minimal payload size.
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/order-book?ticker=perpetual:BTCUSDT&exchange=binance&depth=400&include_levels=false"
+```

@@ -1,0 +1,94 @@
+---
+title: "Crypto Historical OHLCV Prices & Formula API"
+sidebarTitle: "Crypto prices"
+description: "Query crypto spot and perpetual OHLCV bars across 9 exchanges, Darvas composite feeds and custom spread formulas with cursor pagination up to 500."
+keywords: ["aggregated crypto prices API", "crypto OHLCV API", "BTC-ALLUSD", "crypto candles API", "inverse crypto pair", "crypto ratio chart API", "crypto spread formula", "MCP crypto data", "OKX", "Binance", "Coinbase"]
+openapi: "openapi.yaml GET /crypto/prices"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns historical and live OHLCV candles from one minute to one month for Darvas aggregated pairs (`exchange=darvas`) and for single instruments across nine primary crypto exchanges. The open candle in progress arrives on the newest page.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` combines every primary exchange that lists a spot or perpetual swap pair, plus `ALLUSD` pairs (`BTC-ALLUSD`, `BTC-ALLUSD-SWAP`) that merge USD, USDT and USDC markets |
+| Single exchanges | `okx` (default), `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Formulas | Inverses, ratios, spreads and arithmetic over listed crypto instruments, typed (`USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT`, `COINBASE:BTCUSD - BINANCE:BTCUSDT`) or canonical (`1 / [okx:BTC-USDT-SWAP]`), on `exchange=formula` |
+| Frames | `minute` x 1, 5, 15, 30; `hour` x 1, 2, 4, 6, 12; `day` (default), `week`, `month` x 1, in UTC |
+| Updated | Live: the newest minute updates as trades arrive |
+| Page size | 500 candles; `limit` counts across pages, default 5,000, up to 50,000 |
+| MCP tool | `list_crypto_prices` on the [data API MCP server](/mcp-server) |
+
+## Aggregated feeds and venues
+
+Pass `exchange=darvas` to combine every exchange that lists a canonical pair: `BASE-QUOTE` for spot (`BTC-USDT`, `BTC-ALLUSD`) or `BASE-QUOTE-SWAP` for perpetuals (`BTC-USDT-SWAP`, `BTC-ALLUSD-SWAP`).
+
+- **Price and volume math.** Each aggregated candle takes the median open and close across reporting exchanges, drops closes more than 25% off the median and wicks more than 5% past the median high or low when three or more exchanges report, and sums base `volume` and `quote_volume`.
+- **ALLUSD stablecoin guard.** On `ALLUSD` pairs, if USDT or USDC strays more than 0.5% from fiat USD in a candle, Darvas drops that stablecoin from the bucket so a depeg cannot pull the series.
+- **Venue filtering.** Pass a comma-separated `venues` list (up to 16 exchanges, such as `venues=binance,coinbase,okx`) with `exchange=darvas` to aggregate only those exchanges. Sending `venues` with any single exchange returns `400`.
+- **Response scope.** Answers for `exchange=darvas` include `constituents` (every exchange the pair combines) and `venues` (the filtered subset, or `null` when all constituents are combined). Both fields are absent for single-exchange requests.
+
+## Inverse, ratio and spread formulas
+
+`ticker` also takes a formula over listed crypto instruments, written as in the chart's pair search or in the canonical form an answer names it by:
+
+| Formula | Typed | Canonical form |
+| --- | --- | --- |
+| Inverse | `USDTBTC`, `1/BTCUSDT` | `1 / [okx:BTC-USDT-SWAP]` |
+| Ratio | `BTCUSDT/NVDAUSDT`, `BTC/NVDA`, `BTCNVDA`, `BTCUSDT*USDTETH` | `[okx:BTC-USDT-SWAP] / [okx:NVDA-USDT-SWAP]` |
+| Spread | `COINBASE:BTCUSD - BINANCE:BTCUSDT` | `[coinbase:BTC-USD] - [binance:perpetual:BTCUSDT]` |
+| Arithmetic | `(BTCUSDT + ETHUSDT) / 2` | `([okx:BTC-USDT-SWAP] + [okx:ETH-USDT-SWAP]) / 2` |
+
+- **Exchange.** Send `exchange=formula` to read `ticker` as a formula. Without it, a ticker no exchange lists is read as a formula before it is refused, and a symbol without an `EXCHANGE:` prefix is looked up on the `exchange` sent first. `market_type` picks the market a symbol is read in first.
+- **Resolution.** A typed symbol resolves as the chart's pair search resolves it: Darvas aggregated pairs first, then OKX, Binance, Bybit and the other exchanges, perpetuals before spot. `USDTBTC` with no `exchange` answers as `1 / [darvas:BTC-USDT-SWAP]` while Darvas lists that pair. The canonical form names every leg's exchange and id, so it always reads the same legs.
+- **Answer.** A formula answers with `exchange` `formula`, `market_type` `synthetic`, the canonical formula as `ticker`, the name Darvas shows as `display_symbol` (such as `USDTBTC` or `BTC/NVDA`) and its `legs`, each a listed instrument with `exchange`, `ticker` and `market_type`.
+- **Candles.** A formula's candle is the formula of its legs' candles at every time all legs hold one: open from the legs' opens, close from their closes, and high and low the highest and lowest of the formula at the legs' opens, highs, lows and closes. A one-leg formula such as an inverse keeps its leg's volume; any other formula has volume `0`.
+- **Crypto only.** Every leg is a listed instrument on a crypto exchange. A formula naming a CFD or partner broker symbol (such as `1 / [ctrader:EURUSD]`) returns `400`, one with a leg no exchange lists returns `404`, and `venues` with a formula returns `400`. [`/crypto/tickers`](/crypto/tickers) resolves a formula `query` to the same canonical `ticker`.
+
+## Instrument IDs and pagination
+
+Single-exchange IDs follow each venue: `BTC-USDT` or `BTC-USDT-SWAP` on OKX, `ETH-USDC-SWAP` on Hyperliquid, `BTC-USD` on Coinbase, and `spot:BTCUSDT` or `perpetual:BTCUSDT` on Binance and Bybit. A bare Binance or Bybit symbol such as `BTCUSDT` also works with `market_type` (`spot` or `swap`, defaulting to `spot`). Use [`/crypto/tickers`](/crypto/tickers) to list every instrument and aggregated pair with its `constituents`.
+
+Pages walk back in time: the first page ends at `end_date` (today by default), each `next_page_url` continues before it, and the last page reaches `start_date`. Every page lists its candles oldest first. A formula's pages work the same way, and each page reads its legs again, so every leg stays a listed crypto instrument.
+
+For the latest price alone, see [`/crypto/prices/snapshot`](/crypto/price-snapshot). For precomputed moving averages, RSI, MACD, Bollinger Bands and ATR on these candles, see [`/crypto/indicators`](/crypto/technical-indicators).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/crypto/prices"
+
+# Aggregated BTC across USD, USDT and USDC spot markets on selected exchanges
+agg = requests.get(
+    url,
+    headers=headers,
+    params={
+        "ticker": "BTC-ALLUSD",
+        "exchange": "darvas",
+        "venues": "binance,coinbase,kraken,okx",
+        "interval": "hour",
+        "interval_multiplier": 4,
+        "start_date": "2026-11-01",
+    },
+).json()
+print("Constituents:", agg["constituents"], "Filtered:", agg["venues"])
+for candle in agg["prices"][-3:]:
+    print(candle["time"], candle["close"], candle["volume"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/prices?ticker=BTC-USDT-SWAP&exchange=okx&interval=day&start_date=2026-11-01"
+
+# Daily candles of BTC priced in NVDA, from the two OKX perpetuals
+curl -H "X-API-KEY: $DARVAS_API_KEY" -G "https://api.darvas.app/v1/crypto/prices" \
+  --data-urlencode "ticker=OKX:BTC-USDT-SWAP / OKX:NVDA-USDT-SWAP" \
+  --data-urlencode "exchange=formula" \
+  --data-urlencode "start_date=2026-11-01"
+```

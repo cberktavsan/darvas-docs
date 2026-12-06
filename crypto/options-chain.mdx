@@ -1,0 +1,60 @@
+---
+title: "Live Crypto Options Chain & Greeks API (OKX)"
+sidebarTitle: "Options chain"
+description: "Query live BTC-USD, ETH-USD and SOL-USD options chains on OKX with bid, ask, mark, open interest, 24h volume, implied volatility and full Greeks."
+keywords: ["crypto option chain API", "BTC options Greeks API", "crypto implied volatility data", "ETH options chain", "options open interest API", "OKX options data", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/derivatives/option-chain"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns the live options chain of a coin-margined USD option family on OKX, such as `BTC-USD`, `ETH-USD` or `SOL-USD`. Each contract joins its specification (expiry, strike, contract value, lot and tick size), best bid, ask and last premium, 24-hour volume, open interest and, by default, its Greeks, implied volatilities and forward price. Contracts that are not live, such as suspended ones, are left out.
+
+| Coverage | Details |
+| --- | --- |
+| Exchange | OKX options (`exchange: "okx"`) |
+| Underlyings | `underlying`: a USD option family such as `BTC-USD` (default), `ETH-USD` or `SOL-USD` |
+| Filters | `expiry` (`YYMMDD`, such as `261225`), `option_type` (`call` or `put`), `min_strike` and `max_strike` in USD |
+| Greeks | `include_greeks=true` (default) adds delta, gamma, vega, theta, mark, bid and ask IV, and forward price |
+| Results | `limit` from `1` to `500` contracts (default `200`), sorted by expiry, then strike, then call before put |
+| MCP tool | `list_crypto_options_chain` on the [data API MCP server](/mcp-server) |
+
+## Chain and contract fields
+
+- **Expiries and counts.** `expiries` lists every expiry code the family has, whatever the filters, so one call without `expiry` discovers them. `total_matched` counts the contracts that pass the filters before `limit` cuts the list, and `as_of` is the newest quote or Greeks timestamp.
+- **Contract.** `ticker` (such as `BTC-USD-261225-100000-C`), `expiry`, `expiry_time` (the settlement time in UTC), `strike` in USD and `option_type`.
+- **Quotes.** `last`, `bid_price` and `ask_price` are premiums in the underlying coin (BTC for `BTC-USD`), not USD. `bid_size`, `ask_size`, `volume_24h` and `open_interest` are in contracts, and `contract_value` is the underlying amount one contract covers.
+- **Greeks.** `delta`, `gamma`, `vega` and `theta` (daily decay), `mark_iv`, `bid_iv` and `ask_iv` as annualized decimals (`0.54` is 54 percent) and `forward_price`, the implied forward of the underlying at that expiry. With `include_greeks=false`, these fields are left out of each contract.
+- **Errors.** A family with no listed contracts returns `404`, and a `min_strike` above `max_strike` returns `400`.
+
+For skew, term structure and implied against realized volatility per expiry, see [`/crypto/derivatives/iv-skew`](/crypto/options-iv-skew). For perpetual funding and open interest, see [`/crypto/derivatives`](/crypto/derivatives).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/crypto/derivatives/option-chain"
+
+expiries = requests.get(url, headers=headers, params={"underlying": "BTC-USD", "limit": 1}).json()["expiries"]
+expiry = expiries[1] if len(expiries) > 1 else expiries[0]
+
+chain = requests.get(
+    url,
+    headers=headers,
+    params={"underlying": "BTC-USD", "expiry": expiry, "min_strike": 80000, "max_strike": 120000},
+).json()
+
+print("Expiry:", expiry, "Contracts:", chain["total_matched"], "As of:", chain["as_of"])
+for c in chain["contracts"]:
+    print(c["ticker"], c["bid_price"], c["ask_price"], "delta:", c["delta"], "IV:", c["mark_iv"], "OI:", c["open_interest"])
+```
+
+```bash
+# ETH-USD puts of one expiry, quotes and specs only
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/derivatives/option-chain?underlying=ETH-USD&expiry=261225&option_type=put&include_greeks=false"
+```

@@ -1,0 +1,44 @@
+---
+title: "Dividend Calendar API: Upcoming Ex-Dividend Dates"
+sidebarTitle: "Dividend calendar"
+description: "Upcoming and past ex-dividend dates for every US stock, with declaration, record and payment dates, amount and status, by date range."
+keywords: ["dividend calendar", "ex-dividend dates", "upcoming dividends"]
+openapi: "openapi.yaml GET /dividends/calendar"
+hideApiMarker: true
+---
+
+## Overview
+
+Every US stock's cash dividends with an `ex_date` in a range, by ex-dividend date then ticker. A dividend a company has declared shows up as soon as the announcement is read, with `status` `declared`, before the stock goes ex-dividend. Once it does, the same dividend continues as `ex_dividend`, then `paid`, and is never listed twice. A dividend declared without a share class is listed under each of the company's share classes, such as GOOG and GOOGL.
+
+| `status` | Meaning |
+| --- | --- |
+| `declared` | The ex-dividend date is ahead |
+| `ex_dividend` | The ex-dividend date has passed and `pay_date` is ahead |
+| `paid` | `pay_date` has passed, or the ex-dividend date has when `pay_date` is null |
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | US equities covered by [Historical Stock Prices](/stocks/historical-prices) |
+| Fields | `ticker`, `cik`, `ex_date`, `amount` in `currency`, `status`, `declared_date`, `record_date`, `pay_date`, `dividend_type` (`regular` or `special`), `share_class`, `ex_date_basis` and `filing_url`, the SEC filing the dates come from when there is one |
+| Filters | `start_date` (default today) and `end_date` (default 30 days later, at most 92); `limit` up to 1000 |
+| Pages | Follow `next_page_url`; each page is one call and one credit |
+| MCP tool | `list_dividend_calendar` on the [data API MCP server](/mcp-server) |
+
+`ex_date_basis` says where `ex_date` comes from: `announced` when the company stated it, `record_date` when it is the record date (the two fall on the same day under T+1 settlement) and `price_history` once the stock has traded ex-dividend.
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/dividends/calendar"
+params = {"start_date": "2026-12-07", "end_date": "2026-12-11"}
+while url:
+    page = requests.get(url, headers=headers, params=params).json()
+    for row in page["dividends"]:
+        print(row["ex_date"], row["ticker"], row["amount"], row["status"])
+    url, params = page.get("next_page_url"), None
+```

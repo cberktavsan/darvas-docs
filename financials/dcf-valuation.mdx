@@ -1,0 +1,47 @@
+---
+title: "DCF Valuation API with Reverse DCF"
+sidebarTitle: "DCF valuation"
+description: "Value a US company with a two-stage FCFF DCF from its trailing year: named assumptions, projection, a WACC and growth grid, and the growth price implies."
+keywords: ["DCF API", "intrinsic value API", "reverse DCF", "WACC calculator API", "discounted cash flow"]
+openapi: "openapi.yaml GET /valuation/dcf"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint values a US company with a two-stage unlevered free cash flow DCF built from its trailing twelve months. Every assumption comes with its value, where it came from (`derived`, `default` or `caller`) and why: the 10-year Treasury yield as the risk-free rate, beta from five years of monthly returns, the cost of debt and tax rate from the statements. Free cash flow grows at `fcf_growth_pct` in year one and fades to `terminal_growth_pct`.
+
+The answer gives the yearly projection, terminal value, enterprise and equity value, intrinsic value per share against today's price, a grid over WACC and terminal growth, and a reverse DCF that solves for the year-one growth today's price implies. Any assumption can be set in the query.
+
+| Coverage | Details |
+| --- | --- |
+| Companies | US companies with a trailing twelve months of statements, by ticker or CIK |
+| Overrides | `wacc_pct`, `terminal_growth_pct`, `fcf_growth_pct`, `equity_risk_premium_pct`, `risk_free_rate_pct`, `beta`, `cost_of_debt_pct`, `tax_rate_pct`, `projection_years` |
+| Grid | WACC ±2 points by terminal growth ±1 point, per share |
+| Blocked model | `null_reason` names what stops it, such as a negative free cash flow |
+| MCP tool | `get_dcf_valuation` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/valuation/dcf",
+    headers=headers,
+    params={
+        "ticker": "MSFT",
+        "terminal_growth_pct": 2.5,
+    },
+).json()
+dcf = answer["dcf"]
+print(dcf["intrinsic_value_per_share_usd"], dcf["current_price_usd"], dcf["upside_pct"])
+print(dcf["assumptions"]["wacc_pct"], dcf["reverse_dcf"]["implied_fcf_growth_pct"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/valuation/dcf?ticker=MSFT&terminal_growth_pct=2.5"
+```

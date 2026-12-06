@@ -1,0 +1,25 @@
+---
+title: "Live Cloud GPU Hourly Rental Price Snapshot"
+sidebarTitle: "GPU prices snapshot"
+description: "Get current hourly cloud GPU rental prices across H100, H200, GB200, A100 and MI300X benchmarks in one JSON response for AI capex forecasting."
+openapi: "openapi.yaml GET /macro/gpu-prices/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+The newest day of all five models in one call, with their changes. Today's value is refreshed every hour. Pass `series` for one model, as an id or a name with one such as `NVIDIA H100`.
+
+| Coverage | Details |
+| --- | --- |
+| Models | Current daily median hourly price for all 5 GPU models (`h100`, `h200`, `gb200`, `a100`, `mi300x`), or one via `series` |
+| Freshness | Refreshed hourly from one public cloud's on-demand list prices, with `stability_band` and 1, 7 and 30-day changes |
+| History | Daily history lives at [GPU Rental Prices](/macro/gpu-rental-prices); IDs at [GPU Price Series](/macro/gpu-prices-series) |
+| MCP tool | `get_gpu_prices_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/gpu-prices/snapshot"
+```

@@ -1,0 +1,53 @@
+---
+title: "Prediction Markets API: Polymarket, Kalshi, OKX"
+sidebarTitle: "Prediction markets"
+description: "Query live prediction market contracts, YES/NO implied probabilities, volume, liquidity and resolution dates across Polymarket, Kalshi and OKX."
+keywords: ["prediction markets API", "Polymarket API", "Kalshi API", "OKX event contracts API", "event contract probabilities", "implied probability data", "prediction markets MCP"]
+openapi: "openapi.yaml GET /prediction-markets"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint normalizes active binary event contracts across Polymarket, Kalshi, and OKX Event Contracts onto one schema: YES and NO prices from `0` to `1`, implied probability from `0` to `100`, top-of-book bid, ask, and spread, 24-hour and cumulative volume, liquidity, resolution date, and direct venue URL.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `venue` accepts `all` (default), `polymarket`, `kalshi`, or `okx` |
+| Search and filters | `query` (case-insensitive substring on `question` or `ticker`), `category` (substring such as `Economics`, `Politics`, or `Crypto`), and `min_volume` (minimum 24-hour volume, default `0`) |
+| Sorting | `sort` descending by `volume_24h` (default), `volume_total`, `liquidity`, or `probability` |
+| Row limit | `limit` from `1` to `200` contracts (default `50`) |
+| Freshness | Active open contracts cached for 30 seconds (up to 200 active markets on Polymarket and Kalshi; live contracts across up to 12 OKX event series) |
+| MCP tool | `list_prediction_markets` on the [data API MCP server](/mcp-server) |
+
+## Normalization across venues
+
+Each venue publishes different units and field shapes. Darvas normalizes every active contract before filtering and sorting.
+
+- **Prices and implied probability.** Kalshi cent quotes and OKX percentage quotes are scaled to match Polymarket's `0` to `1` dollar price scale. `implied_probability` equals `yes_price * 100` rounded to two decimal places. Contracts priced at `0` or `1` (settled or degenerate markets) are excluded.
+- **Order book, liquidity and open interest.** `best_bid`, `best_ask`, and `spread` (`best_ask - best_bid`) use the `0` to `1` scale and return `null` when top-of-book quotes are unavailable (including OKX Event Contracts). `open_interest` is populated where reported by the venue (Kalshi) and `null` otherwise. On OKX, `volume_total` mirrors `volume_24h` and `liquidity` is `0`.
+- **Venue availability.** When `venue=all`, if one venue feed fails to answer, Darvas returns live contracts from the venues that succeeded. The endpoint answers `503` only when every requested venue feed is unavailable.
+- **Related endpoints.** Discover OKX event series with settlement rules plus active Polymarket and Kalshi category counts at [`/prediction-markets/series`](/prediction-markets/series). Scan matched Polymarket and Kalshi contracts for cross-venue pricing spreads with [`/prediction-markets/arbitrage`](/prediction-markets/arbitrage). Pair macro event odds with [`/macro/interest-rates`](/macro/interest-rates), [`/macro/inflation`](/macro/cpi-pce-inflation), and federal agency releases at [`/news`](/stocks/financial-news).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/prediction-markets",
+    headers=headers,
+    params={"venue": "all", "query": "BTC", "min_volume": 1000, "sort": "volume_24h", "limit": 10},
+).json()
+
+for m in resp["prediction_markets"]:
+    print(m["venue"], f'{m["implied_probability"]}%', "spread:", m["spread"], "24h vol:", m["volume_24h"], m["question"])
+```
+
+```bash
+# Active OKX Event Contracts ranked by 24-hour volume
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prediction-markets?venue=okx&sort=volume_24h&limit=20"
+```

@@ -1,0 +1,61 @@
+---
+title: "Cross-Venue Prediction Market Arbitrage API"
+sidebarTitle: "Arbitrage scanner"
+description: "Detect live YES/NO pricing discrepancies and cross-venue arbitrage spreads on matched binary contracts between Polymarket and Kalshi via API."
+keywords: ["prediction market arbitrage API", "Polymarket Kalshi arbitrage", "cross-venue event spreads", "binary contract arbitrage", "prediction market scanner", "YES NO spread API", "prediction markets MCP"]
+openapi: "openapi.yaml GET /prediction-markets/arbitrage"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint compares active binary contracts on Polymarket and Kalshi, matches pairs by normalized question-token overlap, and returns complementary YES and NO combinations whose `combined_cost` falls below `1.00`. Opportunities return in `arbitrage_opportunities`, ranked from highest gross `edge_percent` downward.
+
+| Coverage | Details |
+| --- | --- |
+| Venues compared | Live active contracts from `polymarket` and `kalshi` (30-second cache) |
+| Matching threshold | `min_similarity` Jaccard token similarity from `0` to `1` (default `0.5`) |
+| Edge floor | `min_edge_pct` minimum gross edge percentage from `0` to `99` (default `0.5`) |
+| Liquidity floor | `min_liquidity` minimum USD liquidity required on the smaller leg (default `0`) |
+| Row limit | `limit` from `1` to `100` opportunities (default `50`), sorted descending by `edge_percent` |
+| MCP tool | `scan_prediction_market_arbitrage` on the [data API MCP server](/mcp-server) |
+
+## Matching math and verification caveats
+
+Understanding how the scanner pairs contracts helps avoid false positives from similar wording with different resolution rules.
+
+- **Question token matching.** Each contract's `question` is lowercased, stripped of punctuation, filtered to tokens of three or more characters excluding common stopwords, and scored with Jaccard similarity (`intersection / union`). Raise `min_similarity` (for example `0.65` or `0.75`) to require tighter textual overlap.
+- **Combined cost and gross edge.** For every matched pair, Darvas checks both cross-venue directions (`polymarket YES + kalshi NO` and `kalshi YES + polymarket NO`), selects the cheaper `combined_cost`, sets `buy_yes_venue`, `buy_yes_price`, `buy_no_venue`, and `buy_no_price`, and computes `edge_percent = (1 - combined_cost) * 100`.
+- **Liquidity and resolution checks.** `min_liquidity` equals the smaller of the two venues' reported liquidity values. Gross `edge_percent` does not deduct exchange trading fees, settlement fees, or order-book slippage. Always inspect `polymarket_question`, `kalshi_question`, `polymarket_url`, and `kalshi_url` to confirm both venues share the same resolution source and cutoff date.
+- **Related endpoints.** Inspect full order-book quotes, spreads, and resolution dates on [`/prediction-markets`](/prediction-markets/markets). Check underlying rate or crypto prices with [`/macro/interest-rates`](/macro/interest-rates) and [`/crypto/prices`](/crypto/prices).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/prediction-markets/arbitrage",
+    headers=headers,
+    params={
+        "min_similarity": 0.6,
+        "min_edge_pct": 1.0,
+        "min_liquidity": 5000,
+        "limit": 20,
+    },
+).json()
+
+for opp in resp["arbitrage_opportunities"]:
+    print(f'{opp["edge_percent"]}% edge (cost {opp["combined_cost"]}, sim {opp["similarity"]})')
+    print("  YES:", opp["buy_yes_venue"], opp["buy_yes_price"], "| NO:", opp["buy_no_venue"], opp["buy_no_price"])
+    print("  Polymarket:", opp["polymarket_question"], opp["polymarket_url"])
+    print("  Kalshi:", opp["kalshi_question"], opp["kalshi_url"])
+```
+
+```bash
+# Scan Polymarket and Kalshi spreads with at least 0.65 question similarity and $1,000 min leg liquidity
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prediction-markets/arbitrage?min_similarity=0.65&min_edge_pct=0.5&min_liquidity=1000&limit=25"
+```

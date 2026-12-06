@@ -1,0 +1,59 @@
+---
+title: "Crypto Market Snapshot API Across All Pairs"
+sidebarTitle: "Market snapshot"
+description: "Fetch latest prices, 24h returns, quote volumes and market breadth across supported crypto spot and perpetual pairs in one structured request."
+keywords: ["crypto market snapshot API", "crypto screener snapshot", "24h crypto volume ranking", "crypto top movers API", "ALLUSD crypto pairs", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/prices/snapshot/market"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns the latest price, 24-hour percentage change, and 24-hour quote-currency traded volume for every active pair on one exchange or across Darvas aggregated pairs (`exchange=darvas`, the default). Data is served from a warm snapshot refreshed every 15 seconds, holding up to the 2,000 busiest pairs per exchange.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` (default) returns Darvas aggregated spot, perpetual swap and `ALLUSD` pairs, each with its `constituents` list |
+| Single exchanges | `okx`, `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Filters | Optional `market_type` (`spot`, `swap` or `futures`) and `quote` (currency such as `USDT`, `USD`, `USDC`, or `ALLUSD` on `darvas`) |
+| Ranking | `sort` by `volume_24h` (default), `change_24h`, or `price`; `order` is `desc` (default) or `asc` |
+| Row limit | `limit` from `1` to `2000` pairs (default `100`) |
+| MCP tool | `get_crypto_market_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Filtering, sorting and volume units
+
+Filters apply before sorting and slicing to `limit`, with alphabetical `ticker` tie-breaking.
+
+- **Quote-currency volume.** `quote_volume_24h` is reported in each pair's own `quote` currency. Pass `quote=USDT`, `quote=USD`, or `quote=ALLUSD` when sorting by `volume_24h` so every ranked pair shares a common dollar unit.
+- **Snapshot fields.** Each row in `snapshots` returns `ticker`, `base`, `quote`, `market_type`, `price`, `change_24h_percent` (rounded to four decimal places), `quote_volume_24h`, `time` (ISO 8601 UTC minute timestamp), and `time_milliseconds`. Aggregated rows on `exchange=darvas` also include `constituents`; single-exchange rows omit it.
+- **Related endpoints.** For one pair's full UTC day OHLCV candle, see [`/crypto/prices/snapshot`](/crypto/price-snapshot). For the full instrument catalog with tick and lot sizes, see [`/crypto/tickers`](/crypto/tickers). For single-pair cross-venue perpetual volume breakdown, see [`/crypto/volume/aggregated`](/crypto/aggregated-volume).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/prices/snapshot/market",
+    headers=headers,
+    params={
+        "exchange": "darvas",
+        "market_type": "swap",
+        "quote": "USDT",
+        "sort": "change_24h",
+        "order": "desc",
+        "limit": 15,
+    },
+).json()
+
+for row in resp["snapshots"]:
+    print(row["ticker"], "price:", row["price"], "24h %:", row["change_24h_percent"], "vol:", row["quote_volume_24h"])
+```
+
+```bash
+# Top 25 ALLUSD spot pairs on Darvas ranked by 24-hour dollar volume
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/prices/snapshot/market?exchange=darvas&market_type=spot&quote=ALLUSD&sort=volume_24h&order=desc&limit=25"
+```

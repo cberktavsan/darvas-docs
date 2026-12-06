@@ -1,0 +1,58 @@
+---
+title: "DeFi Yield Pools, Base APY & Reward APY API"
+sidebarTitle: "DeFi yields"
+description: "Compare DeFi lending, staking and liquidity pool TVL, base APY and reward token APY across chains and protocols to evaluate sustainable yields."
+keywords: ["DeFi yields API", "DeFi APY API", "stablecoin yield API", "liquidity pool APY", "lending protocol rates", "impermanent loss filter", "MCP DeFi data"]
+openapi: "openapi.yaml GET /defi/yields"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns active on-chain lending markets, liquid staking pools, and AMM liquidity pools sorted descending by `tvl_usd`. Each pool breaks total `apy` into organic `apy_base` and incentive `apy_reward`, alongside `stablecoin` and impermanent loss (`il_risk`) classifications.
+
+| Coverage | Details |
+| --- | --- |
+| Pool universe | Up to 3,000 active pools with at least $100,000 TVL across major EVM and non-EVM chains |
+| Filters | `chain` (exact match), `project` and `symbol` (case-insensitive substrings), `stablecoin_only` (`true` or `false`), `min_tvl` (default `1000000`), and `min_apy` (default `0`) |
+| Ordering and limit | Sorted descending by `tvl_usd`; `limit` from `1` to `200` pools (default `50`) |
+| Freshness | Snapshot refreshed every 5 minutes |
+| MCP tool | `list_defi_yields` on the [data API MCP server](/mcp-server) |
+
+## Yield composition and filtering rules
+
+Use the base-yield split and TVL floor together to filter out illiquid pools and temporary token emissions.
+
+- **Organic and incentive APY.** `apy` is total annualized percentage yield. `apy_base` measures organic borrow interest, staking rewards, or swap fees, and `apy_reward` measures token incentive emissions. Either component can be `null` when unreported.
+- **TVL floor.** The indexed pool snapshot retains pools with at least $100,000 TVL, and `min_tvl` defaults to `1000000` ($1 million USD) so low-liquidity outliers stay excluded by default. Pass `min_tvl=100000` to include smaller pools, or raise it for institutional sizing.
+- **Risk tags.** `stablecoin` is `true` for pools holding stablecoins only. `il_risk` classifies impermanent loss exposure (`"yes"`, `"no"`, or `null`).
+- **Related endpoints.** Compare DeFi stablecoin carry against US Treasury yields on [`/macro/yield-curve`](/macro/treasury-yield-curve) and central bank policy rates on [`/macro/interest-rates`](/macro/interest-rates). Inspect protocol-level TVL at [`/defi/protocols`](/defi/protocols-tvl) and stablecoin supply at [`/defi/stablecoins`](/defi/stablecoins).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/defi/yields",
+    headers=headers,
+    params={
+        "chain": "Ethereum",
+        "stablecoin_only": "true",
+        "min_tvl": 10_000_000,
+        "min_apy": 4,
+        "limit": 15,
+    },
+).json()
+
+for pool in resp["pools"]:
+    print(pool["project"], pool["symbol"], "TVL:", pool["tvl_usd"], "APY:", pool["apy"], "base:", pool["apy_base"], "reward:", pool["apy_reward"])
+```
+
+```bash
+# Arbitrum USDC pools on Aave with at least $5M TVL
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/yields?chain=Arbitrum&project=aave&symbol=USDC&min_tvl=5000000&limit=10"
+```

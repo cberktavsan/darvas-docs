@@ -1,0 +1,74 @@
+---
+title: "Pine Script v5 & v6 Custom Indicators Guide"
+sidebarTitle: "Introduction"
+description: "Run Pine Script v5 and v6 custom indicators on Darvas charts, import TradingView scripts, or generate indicators with your own ChatGPT account."
+keywords: ["Pine Script", "custom indicators", "TradingView script"]
+---
+
+A custom indicator is a Pine Script that Darvas runs on your chart. You can write the script yourself, paste one from TradingView, or describe what you want and let the Darvas assistant write it. Darvas runs Pine v5 and v6 as written and rewrites older versions to v5. Pine Script is the only indicator language Darvas runs.
+
+```pine
+//@version=6
+indicator("My indicator", overlay=false)
+len = input.int(14, "Length", minval=1)
+rsi = ta.rsi(close, len)
+plot(rsi, "RSI", color=color.purple, linewidth=2)
+hline(70, "Overbought", color=color.gray)
+hline(30, "Oversold", color=color.gray)
+```
+
+This script is the template a new indicator starts with. It draws a 14-bar RSI in its own pane with lines at 70 and 30.
+
+## What you can do
+
+<CardGroup cols={2}>
+  <Card title="Write or paste Pine Script" icon="code" href="/pine-script/quickstart">
+    Add a script to the chart, change it and save it.
+  </Card>
+  <Card title="Describe it to Darvas" icon="message" href="/pine-script/ai-assistant">
+    The assistant writes the script, tests it on your chart and fixes its own errors.
+  </Card>
+  <Card title="Share it" icon="share-nodes" href="/pine-script/sharing">
+    Publish an indicator for every Darvas user, or only for people who know a password.
+  </Card>
+  <Card title="Get alerts" icon="bell" href="/pine-script/alerts">
+    Get a notification when the indicator draws a new buy or sell mark.
+  </Card>
+</CardGroup>
+
+Follow a workflow guide:
+
+- [Pine Script quickstart](/pine-script/quickstart) walks through adding, editing, and saving your first indicator.
+- [AI indicator assistant](/pine-script/ai-assistant) explains how to generate and debug Pine scripts in Darvas chat.
+- [Share indicators](/pine-script/sharing) covers public and password-protected indicator publishing.
+- [Indicator alerts](/pine-script/alerts) shows how to notify on buy, sell, and custom alert conditions.
+
+## Where a script runs
+
+- A script you have not saved runs in your browser, in a sandboxed frame that has no network access.
+- A saved indicator runs on Darvas servers. That is how an alert can check it while Darvas is closed, and how a shared indicator can hide its code.
+- Every run reads the newest 1,000 candles of the chart.
+
+## Reference
+
+<CardGroup cols={2}>
+  <Card title="Pine Script support" icon="list-check" href="/pine-script/support">
+    Versions, outputs, strategies and inputs that Darvas runs.
+  </Card>
+  <Card title="Other symbols and data" icon="database" href="/pine-script/request-security">
+    request.security(), timeframes, company financials and US economic data.
+  </Card>
+  <Card title="Limits" icon="gauge" href="/pine-script/limits">
+    Run time, bar count, output caps and request limits.
+  </Card>
+  <Card title="The indicator editor" icon="window" href="/pine-script/editor">
+    Tabs, logs, inputs, versions and drafts.
+  </Card>
+</CardGroup>
+
+Read the reference guides:
+
+- [Pine Script support](/pine-script/support) lists supported versions, plot functions, strategies, and inputs.
+- [Other symbols and data](/pine-script/request-security) documents `request.security()`, timeframes, financials, and US macro series.
+- [Execution limits](/pine-script/limits) details run time, bar count, output caps, and request budgets.
+- [The indicator editor](/pine-script/editor) covers tabs, logs, inputs, versions, and drafts.

@@ -1,0 +1,46 @@
+---
+title: "13F Holdings Changes API: New, Added, Sold"
+sidebarTitle: "13F position changes"
+description: "Compare each 13F manager's holdings quarter over quarter: new positions, adds, cuts and exits, with share and value changes and percent of shares outstanding."
+keywords: ["13F changes API", "institutional buying selling", "hedge fund position changes", "13F quarter over quarter"]
+openapi: "openapi.yaml GET /institutional-ownership/changes"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint compares each institution's 13F holdings in `report_period` with the quarter before and classifies every position as `new_position`, `added`, `reduced`, `sold_out` or `unchanged`. Each row carries the change in shares and dollars, both in percent, and the position's share of shares outstanding.
+
+Ask by held ticker, by filer CIK or by investor name. Only filers with a report in force for the quarter are compared, so a late filer does not show as having sold out.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Every Form 13F holdings report and its amendments |
+| Actions | `new_position`, `added`, `reduced`, `sold_out`, `unchanged` |
+| Instruments | `all`, `equity`, `call` or `put` positions |
+| Pages | Up to 100 rows a page with `next_page_url` |
+| MCP tool | `list_institutional_changes` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/institutional-ownership/changes",
+    headers=headers,
+    params={
+        "ticker": "NVDA",
+        "action": "new_position,sold_out",
+    },
+).json()
+for change in answer["changes"]:
+    print(change["filer_name"], change["action"], change["current_shares"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/institutional-ownership/changes?ticker=NVDA&action=new_position,sold_out"
+```

@@ -1,0 +1,39 @@
+---
+title: "Stock Split Calendar API: Upcoming Splits"
+sidebarTitle: "Stock split calendar"
+description: "Upcoming and recent stock splits and reverse splits for every US stock, with announcement, record and distribution dates and ratio, by date range."
+keywords: ["stock split calendar", "upcoming stock splits", "reverse split"]
+openapi: "openapi.yaml GET /splits/calendar"
+hideApiMarker: true
+---
+
+## Overview
+
+Every US stock's splits whose first session at the new share count falls in a range, by that day then ticker. From `date` on, a holder has `numerator` shares for every `denominator` held, so a 1-for-20 reverse split is `numerator` 1 and `denominator` 20. A split a company has announced shows up with `status` `announced` before that session, then continues as `effective`, listed once.
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | US equities covered by [Historical Stock Prices](/stocks/historical-prices) |
+| Fields | `ticker`, `cik`, `date`, `numerator`, `denominator`, `status`, `announced_date`, `record_date`, `distribution_date`, `date_basis` and `filing_url`, the SEC filing the dates come from when there is one |
+| Filters | `start_date` (default today) and `end_date` (default 30 days later, at most 92); `limit` up to 1000 |
+| Pages | Follow `next_page_url`; each page is one call and one credit |
+| MCP tool | `list_split_calendar` on the [data API MCP server](/mcp-server) |
+
+`date_basis` says where `date` comes from: `announced` when the company stated the first split-adjusted session, `distribution_date` for the weekday after the new shares are distributed, `effective_time` for the session after a split that takes effect after a close, and `price_history` once the stock has traded split-adjusted.
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+splits = requests.get(
+    "https://api.darvas.app/v1/splits/calendar",
+    headers=headers,
+    params={"start_date": "2026-12-01", "end_date": "2026-12-31"},
+).json()["splits"]
+for split in splits:
+    kind = "reverse" if split["numerator"] < split["denominator"] else "forward"
+    print(split["date"], split["ticker"], kind, split["status"])
+```

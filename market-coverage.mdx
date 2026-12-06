@@ -1,0 +1,147 @@
+---
+title: "Financial Data Coverage, History & Freshness"
+sidebarTitle: "Market coverage"
+description: "Compare history depth, update cadence and primary sources across SEC EDGAR filings since 1994, US/UK/FR financials, macro, crypto, DeFi and COT."
+keywords: ["coverage", "history", "update frequency", "tickers"]
+---
+
+This page lists what each dataset covers: the markets and companies, how far back it goes and how soon new data arrives. Each dataset name links to its endpoint page.
+
+## Markets for company data
+
+| Market | Status | Request with | Periods | Currency |
+| --- | --- | --- | --- | --- |
+| United States | Available | `ticker` or `cik` | Annual, quarterly, TTM | USD |
+| United Kingdom | Available | `ticker` + `market=UK`, or `isin` | Annual | As reported |
+| France | Available | `ticker` + `market=FR`, or `isin` | Annual | As reported |
+| More EU markets | Coming soon | | | |
+
+- **United States**: every SEC filer, active and delisted, with segments, as-reported statements, earnings and KPIs. Statements since 2009, and since 1993 for fiscal years before XBRL.
+- **United Kingdom**: about 800 companies that file a tagged annual report, for years ending since 2020, with as-reported statements.
+- **France**: about 290 companies that file a tagged annual report, for years ending since 2020, with as-reported statements. Amounts are in the reporting currency, EUR for most.
+
+## Companies and filings
+
+| Dataset | Coverage | Updated |
+| --- | --- | --- |
+| [Company profiles](/companies/profile) and [company search](/companies/search) | Every SEC filer (about 994,000) plus UK and French ESEF issuers, lookup by name, ticker, CIK, CUSIP, ISIN, FIGI or LEI | Within about a minute of a new filing |
+| [Company dossier](/companies/dossier) | Every US stock with an SEC profile, stored prices or stored financial metrics, in eight sections | With each section's dataset |
+| [Government contracts](/companies/government-contracts) | US federal prime contract awards for public companies since fiscal 2008 | Daily |
+| Ticker history | Current tickers, and tickers of delisted companies since 2006 | Every 6 hours |
+| [Filings](/sec-edgar/filings) and [filings feed](/sec-edgar/filings-feed) | 27 million filings since 1994, per company or streamed across every SEC filer | Within about a minute of acceptance |
+| [Filing items](/sec-edgar/filing-items) and [section status](/sec-edgar/filing-items-requests) | Every 10-K, 10-Q and 8-K by item, with an 8-K's exhibits and async poll jobs for unparsed older filings | New filings within about a minute, older ones on request |
+| [Full-text search](/sec-edgar/full-text-search) | Question search across indexed 10-K, 10-Q and 8-K items and earnings exhibits with passage citations | With each parsed filing |
+| [8-K events](/sec-edgar/8k-events) and [structured 8-K events](/sec-edgar/8k-structured-events) | Every 8-K since August 2004, plus extracted executive, vote, auditor, non-reliance and cyber fields | Within about a minute of acceptance |
+| [Rule 10b5-1 plans](/sec-edgar/rule-10b5-1-plans) and [crypto treasuries](/sec-edgar/crypto-treasuries) | Trading plan disclosures from 10-K, 10-Q, Form 4 and Form 144, plus FASB ASU 2023-08 corporate crypto holdings | Within about a minute of acceptance |
+| [Form D offerings](/sec-edgar/form-d-offerings) | Electronic Form D and D/A private offering notices since 2008 | Within about a minute of acceptance |
+| [Earnings](/earnings/releases) | Releases since January 2023, statements since 2009 | Within about a minute of acceptance |
+| [KPIs](/earnings/kpis), [guidance](/earnings/guidance) and [non-GAAP metrics](/earnings/non-gaap) | Releases since January 2023, each value with its text | Within about a minute of acceptance |
+| [Market news](/stocks/financial-news) | US federal agency releases since November 2026 | Every ten minutes |
+
+## Financial statements
+
+| Dataset | Coverage | Updated |
+| --- | --- | --- |
+| [All statements](/financials/all-statements), [income statements](/financials/income-statements), [balance sheets](/financials/balance-sheets), [cash flow statements](/financials/cash-flow-statements) | Every 10-K, 10-Q, 20-F and 40-F with XBRL data, about 20,600 filers since 2009 | Minutes after acceptance |
+| Fiscal years before XBRL | 10-K filings since 1993 whose printed totals agree | Read once |
+| [As-reported statements](/financials/as-reported-statements) and [segments](/financials/segments) | Every 10-K, 10-Q, 20-F and 40-F with XBRL since June 2009 | Within about a minute of acceptance |
+| [XBRL facts](/financials/xbrl-facts) | Every non-dimensional `us-gaap`, `ifrs-full` and `dei` fact of each filing with XBRL data, with predecessor CIKs | Minutes after acceptance |
+| [Debt maturity schedule](/financials/debt-schedule) | Debt due in each of the next five years and after, from the XBRL facts of 10-K, 10-Q, 20-F and 40-F filings | With the XBRL facts |
+| [Financial metrics](/financials/metrics), [extended metrics](/financials/extended-metrics), [metrics catalog](/financials/metrics-catalog), [line item search](/financials/line-items), [screener](/financials/stock-screener) | The same companies, plus formula definitions and category-grouped ratios. Valuation ratios of US stocks take the share price at each period end, and the [snapshot](/financials/metrics-snapshot) takes the latest price | With the statements and prices |
+| [Quality scores](/financials/quality-scores), [DCF valuation](/financials/dcf-valuation) and [valuation history](/financials/valuation-history) | Altman Z, Piotroski F and Beneish M scores, two-stage FCFF DCF sensitivity models, and daily point-in-time multiples | With the statements and daily bars |
+| [Peer comparison](/financials/peer-comparison) | 2 to 20 US stocks with stored metrics or a price, with the peer group median of 12 metrics | With the metrics and prices |
+
+## Ownership and holdings
+
+| Dataset | Coverage | Updated |
+| --- | --- | --- |
+| [Insider trades](/ownership/insider-trading), [screener](/ownership/insider-screener), [cluster buys](/ownership/insider-cluster-buys) and [holdings](/ownership/insider-holdings) | Forms 3, 4 and 5 since January 2006, with cross-market screens and multi-insider purchase clusters | Within about a minute of acceptance |
+| [Insider sale notices](/ownership/form-144-sale-notices) | Every Form 144 filed electronically, since April 2023 | Within about a minute of acceptance |
+| [5% owners](/ownership/beneficial-13d-13g) and [activist stakes](/ownership/activist-13d) | Every Schedule 13D and 13G filed in XML, since December 2024 | Within about a minute of acceptance |
+| [Institutional holdings](/ownership/13f-institutional-holdings), [position changes](/ownership/13f-position-changes) and [most bought](/ownership/13f-most-bought) | Every 13F-HR since 2013 Q2, plus quarter-over-quarter changes and net flow rankings | Within about a minute of acceptance |
+| [Fund and ETF holdings](/ownership/etf-fund-holdings) and [ownership summary](/ownership/ownership-summary) | Every public N-PORT since 2019 Q4, every fund share class ticker, and one-call combined ownership profiles | Within about a minute of acceptance |
+| [IPO filings](/sec-edgar/ipo-filings) | Every S-1, F-1 and final prospectus since January 2025 | Within about a minute of acceptance |
+
+## Markets
+
+| Dataset | Coverage | Updated |
+| --- | --- | --- |
+| [Stock prices](/stocks/historical-prices), [price snapshot](/stocks/price-snapshot) and [market snapshot](/stocks/market-snapshot) | About 10,000 Nasdaq, NYSE, Cboe and OTC stocks, each from its first session; daily bars adjusted for splits and full-market snapshots | Bars after each close; session prices every 30 minutes |
+| [Dividends](/stocks/dividends) and [splits](/stocks/splits), [dividend calendar](/stocks/dividend-calendar) and [stock split calendar](/stocks/stock-split-calendar) | The same stocks, each from its first session: every cash dividend as paid and every split; since 1 January 2026 also those declared or announced, with their dates, before the ex-date | After each close; announcements within minutes |
+| [Stock technicals](/stocks/technical-indicators) and [risk statistics](/stocks/risk-statistics) | The same stocks: indicators over 280 daily or weekly bars, plus benchmark beta, alpha, Sharpe, Sortino, drawdown and 95% VaR over 6 months to 10 years | With the bars |
+| [Tokenized stocks](/tokenized-stocks/markets), [price snapshot](/tokenized-stocks/snapshot), [price](/tokenized-stocks/prices) and [trade](/tokenized-stocks/trades) history | About 240 OKX stock perpetual swaps, 11 Bybit xStocks tokens and Coinbase's stock tokens on Base. Base token prices add pool liquidity and the gap to net asset value | Prices as they trade |
+| [Fails to deliver](/stocks/fails-to-deliver) | Every security with a balance of fails on a day, since July 2009 | Twice a month |
+| [Short volume](/stocks/short-volume) | Every symbol in FINRA's consolidated NMS daily short sale volume file, one trading day per request | Each trading day |
+| [Commitments of Traders](/futures/commitment-of-traders) and [COT analytics](/futures/cot-analytics) | About 960 futures markets; legacy since 1986, disaggregated and financial futures since 2006, with 52 and 156-week COT indices | Weekly |
+
+## Crypto
+
+| Dataset | Coverage | Updated |
+| --- | --- | --- |
+| [Crypto candles](/crypto/prices) and [snapshots](/crypto/price-snapshot) | Darvas aggregated pairs (`exchange=darvas`, including `ALLUSD` and `venues` filtering) plus OKX, Binance, Bybit, Hyperliquid, Coinbase, Kraken, Bitstamp, Deribit and Bitfinex instruments | Live |
+| [Market snapshot](/crypto/market-snapshot) | Latest price, 24-hour change and 24-hour volume of up to 2,000 pairs per exchange, or of the Darvas aggregated pairs | Every 15 seconds |
+| [Aggregated perpetual volume](/crypto/aggregated-volume) | 24-hour USD and base volume of a perpetual, summed across OKX, Binance, Bybit and Hyperliquid | Every 30 seconds |
+| [Market context](/crypto/market-context) | One market's 1-hour, 4-hour and 24-hour ranges, hourly bars, funding and open interest changes, and nearby high-impact macro releases | Live |
+| [Index prices](/crypto/index-prices) and [snapshots](/crypto/index-snapshot) | Composite spot indices such as `BTC-USD` and `ETH-USDT`, with candles from `1m` to `1W` | Live |
+| [Hyperliquid markets](/crypto/hyperliquid-markets) | Every active Hyperliquid perpetual, with mark and oracle price, funding, open interest and maximum leverage | Every 30 seconds |
+| [Coinbase premium](/crypto/coinbase-premium), [sentiment index](/crypto/sentiment-index) and [volatility analytics](/crypto/volatility-correlation) | Coinbase USD versus Binance USDT bars, Fear and Greed and Altcoin Season scores, realized volatility cones and equity correlations | Live bars; sentiment every 5 minutes |
+| [Crypto trades](/crypto/trades) | Every OKX, Binance, Bybit and Hyperliquid instrument, 90 days (OKX spot, Hyperliquid perpetuals, Binance and Bybit since 23 November 2026) | Live |
+| [Crypto order flow](/crypto/order-flow) | Darvas aggregated pairs and OKX, Binance, Bybit and Hyperliquid minute bars, 13 months | Every minute |
+| [Crypto footprint](/crypto/footprint-charts) | Price-level taker buy/sell volume, delta path and trade counts for Darvas aggregated pairs and OKX, Binance, Bybit and Hyperliquid spot and perpetuals, 1m to 1W bars | Live |
+| [Large trades](/crypto/large-trades) and [whale trade zones](/crypto/whale-trade-zones) | Executions above a USD floor on OKX, Binance, Bybit and Hyperliquid up to 7 days back, and the OKX perpetual price zones with the most notional over a day, week or month | Live |
+| [Order book](/crypto/order-book), [heatmap](/crypto/order-book-heatmap) and [imbalance history](/crypto/order-book-imbalance) | L2 books up to 400 levels a side merged across four venues, plus one-second sampled depth heatmaps, imbalance and slippage bars | Live |
+| [Volume profiles](/crypto/volume-profile) and [fixed range profiles](/crypto/fixed-range-volume-profile) | Up to 30 sessions of OKX perpetual profiles built from every trade, and profiles of any range on Darvas pairs and nine exchanges | Live |
+| [TPO profiles](/crypto/tpo-market-profile) | Up to 12 daily, weekly or monthly sessions of Darvas pairs and the nine exchanges | Live |
+| [Market structure](/crypto/market-structure) | Smart Money Concepts, order and breaker blocks, session fair value gaps, swings, volume zones and Monte Carlo ranges over up to 500 candles | Live |
+| [Crypto technical indicators](/crypto/technical-indicators) | SMA, EMA, RSI-14, MACD, Bollinger Bands, ATR-14, relative volume and returns for Darvas aggregated pairs or any of the nine primary exchanges | Live |
+| [Derivatives](/crypto/derivatives), [snapshots](/crypto/derivatives-snapshot) and [aggregated derivatives](/crypto/aggregated-derivatives) | Funding, open interest, basis, long-short ratios, taker volume and cross-venue OI and CVD totals on OKX, Binance, Bybit and Hyperliquid | Live |
+| [Open interest scan](/crypto/open-interest-scanner), [funding arbitrage](/crypto/funding-arbitrage) and [basis](/crypto/basis) | OKX OI change scans, widest cross-venue funding spreads, and annualized perpetual and dated futures term structure | Live, cached up to a minute |
+| [Options chain](/crypto/options-chain), [IV skew](/crypto/options-iv-skew), [options analytics](/crypto/options-analytics) and [DVOL index](/crypto/dvol-index) | OKX, Deribit and Bybit chains with Greeks, skew, max pain, dealer GEX walls and up to 1,000 days of Deribit BTC and ETH DVOL | Live |
+| [Liquidations](/crypto/liquidations) and [liquidation heatmap](/crypto/liquidation-heatmap) | Forced fills on OKX, Binance, Bybit and Hyperliquid up to 7 days back, and estimated OKX perpetual liquidation levels | Live |
+| [Crypto screener](/crypto/screener) and [its metrics](/crypto/screener-metrics) | OKX USDT spot, perpetual and futures markets on 77 metrics, with up to 12 conditions a screen and watchlists of up to 200 instruments | Live |
+| [Spot ETF flows](/crypto/etf-flows) | Daily, weekly and monthly net flows of US spot Bitcoin, Ethereum and Solana ETFs, by issuer | Every 2 hours |
+
+## DeFi and prediction markets
+
+| Dataset | Coverage | Updated |
+| --- | --- | --- |
+| [DeFi protocols](/defi/protocols-tvl) and [protocol profiles](/defi/protocol-profile) | Up to 1,500 multi-chain protocols ranked by TVL, with per-chain breakdowns and daily, weekly or monthly TVL history | Every 5 minutes |
+| [Stablecoins](/defi/stablecoins) | Circulating supply of USD, EUR and other pegged stablecoins, with the supply a day and a week earlier | Every 5 minutes |
+| [DeFi yields](/defi/yields) | Up to 3,000 lending, liquid staking and AMM pools with at least $100,000 TVL | Every 5 minutes |
+| [DeFi fees and revenue](/defi/fees-revenue) and [DEX volumes](/defi/dex-volumes) | Up to 500 protocols ranked by fees, revenue, price-to-sales, spot DEX, aggregator and on-chain options volume | Every 5 minutes |
+| [DEX tokens](/defi/dex-tokens) | DEX pair prices, liquidity and volume on Solana, Ethereum, Base, Arbitrum, BSC and other chains, and trending tokens | Every 30 seconds |
+| [Prediction markets](/prediction-markets/markets), [market detail](/prediction-markets/market-detail) and [order book](/prediction-markets/order-book) | Active binary contracts on Polymarket, Kalshi and OKX Event Contracts, resolution rules, probability history and live depth | Every 30 seconds; order books live |
+| [Prediction market series](/prediction-markets/series) | OKX event series with their settlement rules, and Polymarket and Kalshi category groups | Live |
+| [Prediction market arbitrage](/prediction-markets/arbitrage) and [macro odds](/prediction-markets/macro-odds) | Matched Polymarket and Kalshi contracts priced below 1.00, plus normalized FOMC, CPI, payrolls and recession probabilities | Every 30 seconds |
+
+## Macro
+
+| Dataset | Coverage | Updated |
+| --- | --- | --- |
+| [Economic calendar](/macro/economic-calendar) | Scheduled and published releases of the [listed countries](/macro/economic-calendar-countries), with actual, forecast, previous and surprise | Every 15 minutes |
+| [Policy rates](/macro/interest-rates) and [rates snapshot](/macro/interest-rates-snapshot) | 31 central banks; the Federal Reserve since 1954, plus latest-rate snapshot | Hourly |
+| [Treasury yield curve](/macro/treasury-yield-curve) and [yield curve snapshot](/macro/treasury-yield-curve-snapshot) | 14 tenors since 1990 and latest curve snapshot | Every 10 minutes |
+| [Fed net liquidity](/macro/fed-net-liquidity) and [yield curve spreads](/macro/yield-curve-spreads) | Daily Fed balance sheet, TGA, reverse repo, SOFR spreads, 2s10s and 3m10y inversions and the Sahm Rule | Daily and weekly |
+| [CPI](/macro/cpi-pce-inflation), [PCE prices](/macro/cpi-pce-inflation) and [inflation snapshot](/macro/inflation-snapshot) | 12 CPI series since 1947 and 2 PCE series since 1959, plus latest snapshot | Every 10 minutes |
+| [Jobs](/macro/labor-market), [jobless claims](/macro/labor-market) and [labor snapshot](/macro/labor-market-snapshot) | 22 labor series since 1939, weekly claims since 1986, plus latest snapshot | Every 10 minutes |
+| [Growth and income](/macro/gdp-income) and [GDP snapshot](/macro/gdp-snapshot) | 12 BEA series; GDP since 1947, plus latest snapshot | Every 10 minutes |
+| [GPU rental prices](/macro/gpu-rental-prices) and [GPU prices snapshot](/macro/gpu-prices-snapshot) | NVIDIA H100, H200, GB200 and A100, AMD MI300X, daily since 26 November 2026 and current hourly snapshot | Hourly |
+
+A revised macro value is added next to the earlier one. Answers carry the current value and `first_published_value`, the first value Darvas recorded. For periods released since 25 November 2026 that is the figure as first released, which backtests need; for earlier periods it is the value on that day.
+
+## Discovering available tickers
+
+Each dataset lists the tickers it answers for under `/tickers`:
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" https://api.darvas.app/v1/financials/income-statements/tickers
+curl -H "X-API-KEY: $DARVAS_API_KEY" "https://api.darvas.app/v1/financials/income-statements/tickers?market=UK"
+curl -H "X-API-KEY: $DARVAS_API_KEY" https://api.darvas.app/v1/prices/tickers
+```
+
+Statement tickers carry each company's `identifier`, a CIK for US companies and an ISIN for UK and French ones, and whether it is `active` or `inactive`.
+
+## Share classes and successor issuers
+
+- A US share class takes a dot or a dash, in any case. `BRK.B`, `BRK-B` and `brk.b` all name Berkshire Hathaway's B shares in company lookups, prices, dividends, splits, 13F and fund holdings, and fails to deliver.
+- A successor issuer is a company that takes over another's registration and ticker with an 8-K12B or 8-K12G3. SEC files it under a new CIK and keeps the earlier filings under the old one. Darvas answers the successor with both. ExxonMobil Holdings took over `XOM` from Exxon Mobil in July 2026, so its insider trades and holdings, sale notices, 5% owners, as-reported statements and segments include Exxon Mobil's, each row with the CIK it was filed under. Its standardized statements and metrics carry Exxon Mobil's earlier years.
