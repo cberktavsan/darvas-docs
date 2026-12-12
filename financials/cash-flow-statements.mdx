@@ -1,0 +1,28 @@
+---
+title: "Cash Flow Statement API: OCF, CapEx & FCF"
+sidebarTitle: "Cash flow statements"
+description: "Access standardized annual, quarterly and TTM cash flow statements including operating cash flow, capital expenditure, free cash flow and buybacks."
+keywords: ["cash flow API", "free cash flow", "capex"]
+openapi: "openapi.yaml GET /financials/cash-flow-statements"
+hideApiMarker: true
+---
+
+## Overview
+
+Standardized cash flow statements. Outflows are negative, as on the statement: `capital_expenditure`, repurchases in `issuance_or_purchase_of_equity_shares` and `dividends_and_other_cash_distributions`. `free_cash_flow` is operating cash flow plus capital expenditure, and null when either is unknown. Most 10-Qs report cash flows only year to date; their quarters are the difference of two filings. Coverage, restatements and the checks are as for [income statements](/financials/income-statements#how-the-statements-are-built).
+
+**MCP tool:** `list_cash_flow_statements` on the [data API MCP server](/mcp-server).
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+flows = requests.get(
+    "https://api.darvas.app/v1/financials/cash-flow-statements",
+    headers=headers,
+    params={"ticker": "MSFT", "period": "ttm", "limit": 8},
+).json()
+for row in flows["cash_flow_statements"]:
+    print(row["report_period"], row["net_cash_flow_from_operations"], row["capital_expenditure"], row["free_cash_flow"])
+```

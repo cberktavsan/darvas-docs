@@ -1,0 +1,36 @@
+---
+title: "Stock Dividend History & Ex-Dividend Date API"
+sidebarTitle: "Dividends"
+description: "Query historical stock dividend payouts, ex-dividend dates, cash amounts and currency for US equities to compute total return and dividend yield."
+keywords: ["dividends", "ex-dividend date", "dividend history"]
+openapi: "openapi.yaml GET /dividends"
+hideApiMarker: true
+---
+
+## Overview
+
+Every cash dividend a US stock has paid since its first session, oldest first. `amount` is what one share received on the `ex_date`, in `currency`. `adjusted_amount` divides it by every split since then, so it compares with today's share and with [split-adjusted prices](/stocks/historical-prices): Apple's $0.82 of August 2020 is $0.205 after the 4-for-1 split that followed.
+
+A dividend the company has declared comes with its `declared_date`, `record_date`, `pay_date` and, when the dates come from an SEC filing, its `filing_url` before its ex-dividend date: send an `end_date` after today for those ahead, with `status` `declared`. Each dividend is listed once, declared or paid. A stock that has never paid one answers an empty list. Amounts from before a split come back from split-scaled values, so the oldest can differ from the declared figure in their last digit. Every stock's dividends by date are on the [dividend calendar](/stocks/dividend-calendar).
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | US equities covered by [Historical Stock Prices](/stocks/historical-prices) |
+| Fields | Ex-dividend date `ex_date`, cash `amount` in `currency`, split-adjusted `adjusted_amount`, `status`, `declared_date`, `record_date`, `pay_date`, `dividend_type`, `share_class`, `ex_date_basis` and `filing_url` |
+| Filters | Required `ticker`; optional `start_date` and `end_date` (`YYYY-MM-DD`), oldest first |
+| MCP tool | `list_dividends` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+dividends = requests.get(
+    "https://api.darvas.app/v1/dividends",
+    headers=headers,
+    params={"ticker": "AAPL", "start_date": "2025-01-01"},
+).json()["dividends"]
+print(sum(row["amount"] for row in dividends))
+```

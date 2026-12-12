@@ -1,0 +1,52 @@
+---
+title: "Composite Crypto Spot Index Historical API"
+sidebarTitle: "Index prices"
+description: "Query historical OHLC bars for composite crypto spot price indices such as BTC-USD and ETH-USD aggregated across major liquid spot exchanges."
+keywords: ["crypto index prices API", "crypto composite spot index", "BTC-USD index candles", "perpetual reference index API", "crypto OHLC index", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/index/prices"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns OHLC candles for a composite crypto spot index, such as `BTC-USD` or `ETH-USDT`. Each composite index blends spot quotes from several major exchanges into a single reference series that perpetual swaps and futures contracts mark against. Candles return oldest first in `prices`, including the candle still in progress.
+
+| Coverage | Details |
+| --- | --- |
+| Index format | `index` as `BASE-QUOTE` in any case (default `BTC-USD`); unknown index names return `404` |
+| Intervals | `1m`, `5m`, `15m`, `30m`, `1H` (default), `4H`, `1D` and `1W` |
+| Bucket alignment | Daily (`1D`) and weekly (`1W`) candles align to UTC boundaries (`00:00:00Z`) |
+| Row limit | `limit` from `1` to `100` newest candles (default `100`) |
+| MCP tool | `list_crypto_index_prices` on the [data API MCP server](/mcp-server) |
+
+## Candle fields and usage
+
+Composite index candles carry price levels only (`open`, `high`, `low`, `close`) with no trade volume, because an index is a weighted spot composite rather than a single order book.
+
+- **Open versus closed bars.** Each candle includes `confirmed` (`true` once the bucket has closed, `false` while the newest bar is still forming), `time` (ISO 8601 UTC open timestamp), and `time_milliseconds`.
+- **Comparing against derivatives.** Pair index candles with perpetual swap candles at [`/crypto/prices`](/crypto/prices) or historical basis series at [`/crypto/derivatives`](/crypto/derivatives) (`metric=basis`) to measure contract premiums and discounts over time.
+- **Related endpoints.** For live spot index prices and 24-hour ranges across an entire quote currency, see [`/crypto/index/snapshot`](/crypto/index-snapshot). For live mark price, index price, and basis in basis points, see [`/crypto/derivatives/snapshot`](/crypto/derivatives-snapshot).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/index/prices",
+    headers=headers,
+    params={"index": "BTC-USD", "interval": "4H", "limit": 24},
+).json()
+
+print(resp["index"], resp["interval"], "bars:", len(resp["prices"]))
+for bar in resp["prices"][-3:]:
+    print(bar["time"], "O/H/L/C:", bar["open"], bar["high"], bar["low"], bar["close"], "confirmed:", bar["confirmed"])
+```
+
+```bash
+# Latest 30 daily UTC candles for the ETH-USD composite spot index
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/index/prices?index=ETH-USD&interval=1D&limit=30"
+```

@@ -1,0 +1,235 @@
+---
+title: "Terminal MCP Server: OAuth 2.1 & Step-Up Auth"
+sidebarTitle: "Terminal MCP"
+description: "Connect Claude, ChatGPT, Codex or Cursor to darvas.app/mcp with OAuth 2.1, open HTTPS CIMD, dynamic registration, scope step-up and read-only accounts."
+keywords: ["Terminal MCP", "OAuth 2.1 MCP", "CIMD", "Dynamic Client Registration", "RFC 7591", "PKCE S256", "darvas:read", "darvas:write", "form elicitation", "idempotencyKey", "insufficient_scope"]
+---
+
+The Terminal MCP server at `https://darvas.app/mcp` connects an OAuth 2.1 client to your Darvas account: connected venue accounts, watchlists, custom indicators, alerts, schedules and market context. Calls cost `0` Darvas API credits on every plan.
+
+Darvas reads your OKX, Binance, Bybit, FxPro (cTrader) and partner broker accounts with read-only access. Darvas never places, changes or cancels an exchange order, over MCP or anywhere else.
+
+| Setting | Value |
+| --- | --- |
+| URL | `https://darvas.app/mcp` (`https://darvas.app/mcp/v3` is a second resource with its own tokens) |
+| Transport | Stateless Streamable HTTP: one JSON-RPC 2.0 message per `POST`, no sessions |
+| Protocol versions | `2026-07-28` (`server/discover`), with fallback to `2025-11-25`, `2025-06-18` and `2025-03-26` (`initialize`) |
+| Server | `darvas` (`Darvas`), version `1.0.0` |
+| Authentication | OAuth 2.1 authorization code with PKCE `S256`, RFC 8707 `resource`, open HTTPS CIMD and RFC 7591 dynamic client registration |
+| Scopes | `darvas:read` on first sign-in; step-up to `darvas:read darvas:write` for workspace writes |
+| Rate limit | `20` requests a minute on Darvas Free, `60` on Pro, `180` on Max, `360` on Ultra |
+
+The Terminal MCP server reads your own account. To read the financial data catalog, use the [Darvas API MCP server](/mcp-server) at `https://api.darvas.app/mcp`, with an API key or with an OAuth sign-in that grants `data:read`. A token works only at the server it was issued for. The [MCP sandbox](/mcp-sandbox) page covers the QuickJS runtime both servers share.
+
+## Connect a client
+
+A client finds the sign-in endpoints from `https://darvas.app/mcp` itself, so no client needs an API key. On first use the client opens the Darvas consent screen in your browser.
+
+### Claude.ai and ChatGPT
+
+1. Open the connector settings in Claude (`claude.ai`) or ChatGPT (`chatgpt.com`) and add a custom connector.
+2. Enter `https://darvas.app/mcp` as the server URL.
+3. Sign in to Darvas and approve the client on the consent screen.
+
+Claude signs in as a client Darvas registered in advance. ChatGPT and other web clients sign in with a Client ID Metadata Document (CIMD) or with [dynamic registration](#dynamic-client-registration).
+
+### Claude Code
+
+```bash
+claude mcp add --transport http --scope user darvas-terminal https://darvas.app/mcp
+```
+
+Run `/mcp` in Claude Code and pick `darvas-terminal` to sign in.
+
+### Codex
+
+Add the server to `~/.codex/config.toml`, then run `codex mcp login darvas_terminal` to sign in.
+
+```toml
+[mcp_servers.darvas_terminal]
+url = "https://darvas.app/mcp"
+```
+
+### Cursor
+
+Add the server to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project.
+
+```json
+{
+	"mcpServers": {
+		"darvas-terminal": {
+			"url": "https://darvas.app/mcp"
+		}
+	}
+}
+```
+
+### VS Code
+
+GitHub Copilot in VS Code reads `~/.copilot/mcp-config.json`, or `.mcp.json` at the workspace root.
+
+```json
+{
+	"mcpServers": {
+		"darvas-terminal": {
+			"type": "http",
+			"url": "https://darvas.app/mcp",
+			"tools": ["*"]
+		}
+	}
+}
+```
+
+### Windsurf and Devin Desktop
+
+Devin Desktop, formerly Windsurf, reads `~/.config/devin/mcp_config.json` on macOS and Linux, or `%AppData%/devin/mcp_config.json` on Windows.
+
+```json
+{
+	"mcpServers": {
+		"darvas-terminal": {
+			"serverUrl": "https://darvas.app/mcp"
+		}
+	}
+}
+```
+
+## Tool lists
+
+`tools/list` answers the same tools to every caller, so a client can cache the list. In MCP `2026-07-28` the answer carries `ttlMs: 300000` and `cacheScope: "private"`. `tools/call` accepts `search`, `execute`, `whoami` and every direct operation in every mode, so a client that calls a tool by name works whatever list it loaded.
+
+| URL | `tools/list` answers | Size |
+| --- | --- | --- |
+| `https://darvas.app/mcp` (default) | 3 tools: `search`, `execute` and `whoami` | 5,610 bytes |
+| `?mode=default` | 9 tools: `search`, `execute`, `whoami` and the direct reads `search_instruments`, `get_market_context`, `get_candles`, `get_indicator_values`, `get_account_summary` and `get_positions_and_orders` | 16,917 bytes |
+| `?mode=full` | 122 tools: `whoami` and all 121 operations open to MCP | 288,961 bytes |
+
+Each tool sets its MCP annotations to what it can do:
+
+| Tools | `readOnlyHint` | `destructiveHint` |
+| --- | --- | --- |
+| `search`, `whoami` and every read operation | `true` | `false` |
+| `execute` and `manage_alert`, which can delete an alert | `false` | `true` |
+| Other workspace writes, such as `create_scheduled_task` | `false` | `false` |
+
+Every tool sets `openWorldHint: false`, and `whoami` also sets `idempotentHint: true`.
+
+## Check the account with `whoami`
+
+`whoami` takes `{}` and returns the connected account. It reads no venue, makes no operation call and returns no email address, token or key. The tool declares a JSON Schema `outputSchema`, `_meta["openai/profile"]: true` and `_meta.securitySchemes` with the `darvas:read` scope.
+
+```json
+{
+	"data": {
+		"id": "user:11111111-2222-4333-8444-555555555555",
+		"name": "Your Name",
+		"plan": "pro",
+		"scopes": ["darvas:read"],
+		"connectedVenues": ["okx", "binance", "ctrader"]
+	},
+	"provider": "darvas",
+	"freshness": null,
+	"operationCalls": 0,
+	"uiActions": [],
+	"alarmProposals": []
+}
+```
+
+`id` is `user:` and your Darvas user ID. It stays the same when you change your name or email. `name` is `null` when the account has none. `plan` is `darvas` (Darvas Free), `pro`, `max` or `ultra`. `connectedVenues` names each venue with an active connection: `okx`, `binance`, `bybit`, `ctrader` and `partner-<slug>`.
+
+## OAuth discovery and client identity
+
+The discovery documents and `/oauth/token` answer with `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`, and answer an `OPTIONS` preflight with `204`. A browser tool such as MCP Inspector can sign in without cookies.
+
+| Endpoint | Standard | What it does |
+| --- | --- | --- |
+| `GET /.well-known/oauth-protected-resource/mcp` | RFC 9728 | Metadata for the `https://darvas.app/mcp` resource, with `scopes_supported: ["darvas:read"]` |
+| `GET /.well-known/oauth-protected-resource/mcp/v3` | RFC 9728 | Metadata for the `https://darvas.app/mcp/v3` resource |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 | Names the authorization, token and registration endpoints, `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported: ["none"]` and `client_id_metadata_document_supported: true` |
+| `GET /oauth/authorize` | OAuth 2.1 | Sign-in and consent. Requires PKCE `S256` and an RFC 8707 `resource`, and adds `iss` (RFC 9207) to the redirect |
+| `POST /oauth/token` | OAuth 2.1 | Issues `dmat_` access tokens that last 1 hour and `dmrt_` refresh tokens that last 30 days |
+| `POST /oauth/register` | RFC 7591 | Registers a public client and returns a `dmcr_` client ID |
+
+Darvas stores a hash of each token, never the token. A token works only at the resource it was issued for: `/mcp` or `/mcp/v3`. A refresh token works once. When a used refresh token comes back, Darvas revokes every token of that grant.
+
+### Client ID Metadata Documents
+
+A client can use the HTTPS URL of its metadata document as its `client_id`, with no registration on Darvas. Darvas checks the URL and the fetch before it trusts the document:
+
+- The URL uses `https:`, has a path, and names a public DNS host. Darvas refuses IP addresses, user names, passwords, fragments, and `.localdomain` and `.arpa` hosts.
+- Darvas resolves the host when the connection opens and refuses private, loopback and link-local addresses. It follows no redirect.
+- The fetch stops after 5 seconds. The answer must be `application/json` and at most 64 KiB.
+- Darvas keeps a document for its `Cache-Control` `max-age`, at least 60 seconds and at most 1 hour. `no-store`, `no-cache` and `max-age=0` turn the cache off.
+- Each redirect URI in the document uses the document's own HTTPS origin, or loopback HTTP: `http://localhost`, `http://127.0.0.1` or `http://[::1]`.
+
+### Dynamic client registration
+
+A client without a metadata document registers itself as a public PKCE client:
+
+```bash
+curl -X POST https://darvas.app/oauth/register \
+	-H "Content-Type: application/json" \
+	-d '{
+		"client_name": "My MCP client",
+		"redirect_uris": ["http://127.0.0.1:49152/callback"],
+		"grant_types": ["authorization_code", "refresh_token"],
+		"response_types": ["code"],
+		"token_endpoint_auth_method": "none"
+	}'
+```
+
+The answer is `201` with the new `client_id`. A registration takes 1 to 10 redirect URIs, each on a public HTTPS host or on loopback HTTP, with no `*` and no fragment. The body is at most 16 KiB, and one IP address can register 20 clients in 15 minutes.
+
+### Consent screen
+
+A client names itself in `client_name`, so the name alone proves nothing. The consent screen shows the verified HTTPS host of a metadata document, or a dynamic registration label, beside the name, and the full redirect host. It shows a warning when a client registered dynamically, when its metadata document is on a host outside the built-in list, or when it redirects to loopback HTTP.
+
+## Scopes and step-up
+
+The first sign-in grants `darvas:read`. The protected resource metadata lists only `darvas:read`, so a client never asks for write access before it needs it. A token without `darvas:read` gets HTTP `403` with an `insufficient_scope` challenge on every request, from every client.
+
+A workspace write needs `darvas:write`. When a token without it reaches a write, Darvas answers with a step-up challenge that names `darvas:read darvas:write`. The challenge names every scope the client should hold, because the new token replaces the old one. A challenge with `darvas:write` alone would drop read access.
+
+Darvas sends the challenge in the form each client reads:
+
+- Most clients, Claude and Claude Code among them, get HTTP `403` with `WWW-Authenticate: Bearer error="insufficient_scope", resource_metadata="https://darvas.app/.well-known/oauth-protected-resource/mcp", scope="darvas:read darvas:write"`.
+- Codex and ChatGPT get HTTP `200` with an `isError: true` tool result that carries the same challenge in `_meta["mcp/www_authenticate"]`. An HTTP `403` fails their tool call instead of starting the sign-in.
+- To test your own client, add `?scopeChallenge=http` or `?scopeChallenge=tool` to the URL.
+
+## Workspace writes
+
+A write changes an alert, a watchlist or a schedule. A write runs only after it passes four checks:
+
+1. The token holds `darvas:write`. Without it, the client gets the step-up challenge.
+2. The call carries an `idempotencyKey` of 1 to 128 letters, digits, `_`, `.`, `:` or `-`. Send the same key when you retry, and Darvas makes the change once.
+3. The `execute` call makes at most one write. An `execute` script can make up to 32 requests, but a second, different write fails. Put each write in its own call.
+4. You confirm the write. The first call answers `resultType: "input_required"` with an `elicitation/create` form that shows the operation and its arguments, and a `requestState` that expires after 5 minutes. To confirm, the client sends the call again with that `requestState` and `inputResponses.confirm` set to `{ "action": "accept", "content": { "confirmed": true } }`.
+
+The `requestState` binds the user, the grant, the operation, a hash of the arguments, the `idempotencyKey` and a hash of the script. A changed argument or script needs a new confirmation.
+
+A client on a `2025-*` protocol version has no form elicitation. It gets a `confirmation_required` tool error, and nothing changes.
+
+A script cannot hide a step-up challenge or a confirmation form. When code in `execute` catches the refusal, Darvas still returns the challenge or the form after the script ends.
+
+Chart operations, such as `set_chart_instrument` and drawings, need the Darvas chart open in a browser. Memory and journal writes must quote your message in a Darvas chat. Over MCP, both kinds answer `unavailable` and change nothing.
+
+## Status codes
+
+A `401` means Darvas could not use the token. A `403` with `insufficient_scope` means the token works but lacks a scope. A `403` without a challenge means the account or the request is refused, and signing in again does not help.
+
+| HTTP status | JSON-RPC code and header | When |
+| --- | --- | --- |
+| `401` | `-33001`, `WWW-Authenticate: Bearer resource_metadata="...", scope="darvas:read"` | The request sent no token. `GET` and `DELETE` without a token get the same answer, so a client can find the sign-in endpoints. |
+| `401` | `-33001`, `WWW-Authenticate: Bearer error="invalid_token", resource_metadata="...", scope="darvas:read"` | The token is malformed, unknown, expired, revoked, or issued for the other resource. The client drops it and signs in again. |
+| `403` | `-33001`, `WWW-Authenticate: Bearer error="insufficient_scope", ...` | The token works for this resource but lacks `darvas:read`. Every client gets this answer. |
+| `403` (`200` for Codex and ChatGPT) | An `isError: true` tool result with the `insufficient_scope` challenge in `_meta["mcp/www_authenticate"]`, and in `WWW-Authenticate` on the `403` | A write needs `darvas:write` and the token lacks it. See [Scopes and step-up](#scopes-and-step-up). |
+| `403` | `-33005`, no `WWW-Authenticate` | The account has no MCP access on its plan. |
+| `403` | `-33002` | The `Host` or the browser `Origin` is not allowed. Darvas checks both before it reads the token, on `POST`, `GET`, `DELETE` and `OPTIONS`. |
+| `405` | `Allow: POST` | `GET` or `DELETE` with a valid token. The server opens no stream and keeps no session. |
+| `406` | `-32600` | `Accept` lacks `application/json` or `text/event-stream`. Darvas checks it after the token, so a request without a token gets the `401` first. |
+| `415` | `-32600` | `Content-Type` is not `application/json`. Darvas checks it after the token, as it does `Accept`. |
+| `429` | `-33003`, `Retry-After` | The account went over its requests a minute. |
+| `503` | `-33004`, `Retry-After: 300` | Darvas has turned the MCP server off. Darvas checks this after the `Host` and the `Origin`, before the token. Retry after `Retry-After` seconds. |
+| `204` | `Allow: POST, OPTIONS` | `OPTIONS` preflight from `darvas.app`, `chatgpt.com`, `claude.ai` or `claude.com`. |
+
+For API keys, credits and Darvas API error codes, see [Authentication & pricing](/authentication).

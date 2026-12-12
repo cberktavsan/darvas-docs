@@ -1,0 +1,45 @@
+---
+title: "Yield Curve Spread & Sahm Rule API"
+sidebarTitle: "Yield curve spreads"
+description: "Get US Treasury 2s10s, 3m10y, 2s5s and 5s30s spreads, 10-year less Fed funds, inversion streaks, the curve regime and the Sahm Rule recession indicator."
+keywords: ["yield curve inversion API", "2s10s spread API", "Sahm rule API", "recession indicator", "Treasury spreads"]
+openapi: "openapi.yaml GET /macro/spreads"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint computes US Treasury yield curve spreads from the daily par yield curve: 2s10s, 3m10y, 2s5s, 5s30s and the 10-year yield less the Fed funds target midpoint, with the curve's regime and how long each spread has been inverted.
+
+`sahm_rule` gives the real-time Sahm Rule recession indicator from the monthly unemployment rate. The history arrays cover `days` of spreads and `months` of the Sahm Rule.
+
+| Coverage | Details |
+| --- | --- |
+| Spreads | 2s10s, 3m10y, 2s5s, 5s30s and 10-year less the Fed funds target midpoint |
+| Recession signal | Sahm Rule from the monthly unemployment rate |
+| History | 1 to 1,260 trading days and 1 to 240 months |
+| MCP tool | `get_macro_spreads` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/macro/spreads",
+    headers=headers,
+    params={
+        "days": 250,
+        "months": 36,
+    },
+).json()
+print(answer["yield_curve_spreads"])
+print(answer["sahm_rule"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/spreads?days=250&months=36"
+```

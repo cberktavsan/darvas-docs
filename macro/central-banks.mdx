@@ -1,0 +1,26 @@
+---
+title: "Supported Central Bank Codes Directory API"
+sidebarTitle: "Central banks"
+description: "List all 31 central bank identifiers (FED, ECB, BOE, BOJ, CBRT and more) with country codes and policy rate descriptions for the Interest Rates API."
+openapi: "openapi.yaml GET /macro/interest-rates/banks"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+`banks` lists the symbols to pass as `bank`. `bank_details` gives each bank's name, the first date Darvas holds and its BIS series.
+
+| Coverage | Details |
+| --- | --- |
+| Banks | All 31 BIS central bank codes accepted by [Interest Rates](/macro/interest-rates) and [Rates Snapshot](/macro/interest-rates-snapshot) |
+| Fields | `banks` symbol list and `bank_details` with name, first date and BIS series |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_interest_rates_series` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/interest-rates/banks"
+```

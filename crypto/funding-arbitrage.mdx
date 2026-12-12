@@ -1,0 +1,46 @@
+---
+title: "Crypto Funding Rate Arbitrage API"
+sidebarTitle: "Funding arbitrage"
+description: "Scan the widest perpetual funding spread of every coin across OKX, Binance, Bybit and Hyperliquid, normalized to 8 hours and annualized, with liquidity filters."
+keywords: ["funding rate arbitrage API", "perpetual funding spread", "cross exchange funding", "basis trade crypto"]
+openapi: "openapi.yaml GET /crypto/funding-arbitrage"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint finds the widest funding spread of every coin across the perpetuals of OKX, Binance, Bybit and Hyperliquid. Each venue's rate is put on an 8-hour basis and annualized from the contract's own settlement interval, since Hyperliquid settles every hour and Binance and Bybit every 1, 4 or 8 hours. The pair is the venue to hold long (the lowest rate) and the venue to hold short (the highest), with the price spread between the two in basis points.
+
+Both legs must pass `min_open_interest_usd` and `min_volume_24h_usd`, one million dollars each by default. `quote_mismatch` and `interval_mismatch` flag pairs whose legs settle differently.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `okx`, `binance`, `bybit` and `hyperliquid` |
+| Quotes | `USDT`, `USDC` and `USD` contracts |
+| Rates | Each leg's current-period rate, 8-hour rate and simple annual rate |
+| Results | Up to 200 coins, widest spread first |
+| MCP tool | `scan_crypto_funding_arbitrage` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/funding-arbitrage",
+    headers=headers,
+    params={
+        "min_open_interest_usd": 10000000,
+        "limit": 20,
+    },
+).json()
+for pair in answer["opportunities"]:
+    print(pair["base"], pair["long"]["venue"], pair["short"]["venue"], pair["annualized_apr_spread_pct"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/funding-arbitrage?min_open_interest_usd=10000000&limit=20"
+```

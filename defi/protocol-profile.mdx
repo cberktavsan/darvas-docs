@@ -1,0 +1,45 @@
+---
+title: "DeFi Protocol Profile & TVL History API"
+sidebarTitle: "Protocol profile"
+description: "Get one DeFi protocol's profile, TVL by chain with each chain's share, borrowed and staked TVL, fees and revenue, and its TVL history by day, week or month."
+keywords: ["DeFi protocol API", "TVL history API", "protocol TVL by chain", "DeFi analytics"]
+openapi: "openapi.yaml GET /defi/protocols/{slug}"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns one DeFi protocol by its slug, as [`/defi/protocols`](/defi/protocols-tvl) lists it: its profile, its current TVL on each chain with each chain's share, borrowed and staked TVL, its fees and revenue, and its TVL history overall or on one chain.
+
+The history is sampled at the last point of each day, week or month, over the last 90 days unless dates are given.
+
+| Coverage | Details |
+| --- | --- |
+| Protocols | Every protocol `/defi/protocols` lists |
+| History | `day`, `week` or `month` samples between `start_date` and `end_date` |
+| Chains | Chain keys such as `ethereum`, `solana`, `base` and `arbitrum` |
+| MCP tool | `get_defi_protocol` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/defi/protocols/aave-v3",
+    headers=headers,
+    params={
+        "interval": "week",
+    },
+).json()
+print(answer["protocol"]["name"], answer["protocol"]["category"])
+for chain in answer["chain_tvls"]:
+    print(chain)
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/protocols/aave-v3?interval=week"
+```

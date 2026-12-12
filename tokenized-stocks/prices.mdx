@@ -1,0 +1,58 @@
+---
+title: "Tokenized Stock Historical Prices & NAV API"
+sidebarTitle: "Historical prices"
+description: "Query historical price observations for Base stock tokens, OKX stock perpetuals and Bybit xStocks with per-share price, USDC depth and NAV spread."
+keywords: ["tokenized stock prices API", "xStocks historical prices", "Base stock tokens API", "on-chain equity NAV gap", "OKX stock perpetual prices", "tokenized equities MCP"]
+openapi: "openapi.yaml GET /tokenized-stocks/prices"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns historical price observations for a tokenized US stock instrument, newest first in `prices`, with cursor pagination in `next_page_url`. Base stock tokens return pool pricing, USDC liquidity, and net asset value (NAV) spread history; OKX stock perpetual swaps and Bybit xStocks tokens return 1-minute candle closes scaled by `shares_per_token`.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | Coinbase stock tokens on Base (`NVDAc` or `0x...` address), OKX stock perpetual swaps (`NVDA-USDT-SWAP`), and Bybit xStocks (`NVDAX`) |
+| Ticker rules | The instrument in any case (`NVDAx`), its pair (`NVDA-USDT`), a Base address, or the stock itself (`NVDA`), which picks OKX, then Bybit, then Base unless `venue` names one; `resolved_from` echoes what was sent |
+| Time bounds | Optional inclusive `start_time` and `end_time` as ISO 8601 date-time or `YYYY-MM-DD` date |
+| Pagination | `limit` from `1` to `1000` rows per page (default `200`); follow `next_page_url` (`cursor` replaces all other parameters) |
+| MCP tool | `list_tokenized_stock_prices` on the [data API MCP server](/mcp-server) |
+
+## Venue fields and NAV spreads
+
+Every response includes resolved top-level metadata (`ticker`, `venue`, `market_type`, `instrument`, `chain`, `address`, `name`, and `isin`) followed by `prices`.
+
+- **Base stock tokens (`venue: "base"`).** Pass the exact token symbol (such as `NVDAc`) or its `0x` hex contract address (with or without a `base:` prefix). Each observation reports `price`, `shares_per_token`, `price_per_share` (`price / shares_per_token`), reference `nav_price`, `nav_updated_at`, `gap_percent` (percentage spread of `price_per_share` versus `nav_price`), `pool_address`, `pool_venue` (`aerodrome` or `uniswap_v3`), `pool_usdc`, and `pool_fee_percent`.
+- **OKX and Bybit instruments (`venue: "okx"` or `"bybit"`).** Each observation is a 1-minute close with `price`, `shares_per_token`, `price_per_share`, and `pool_venue` set to the exchange name. On-chain and NAV fields (`chain`, `address`, `name`, `isin`, `nav_price`, `nav_updated_at`, `gap_percent`, `pool_address`, `pool_usdc`, and `pool_fee_percent`) are `null`.
+- **Date-only bounds.** Passing `YYYY-MM-DD` expands `start_time` to `00:00:00.000Z` and `end_time` to `23:59:59.999Z`. Sending `end_time` before `start_time` returns `400`.
+- **Related endpoints.** List all instruments and mapped equities at [`/tokenized-stocks`](/tokenized-stocks/markets). Read the latest quote beside the underlying US stock price at [`/tokenized-stocks/prices/snapshot`](/tokenized-stocks/snapshot). Inspect individual swaps and fills at [`/tokenized-stocks/trades`](/tokenized-stocks/trades).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/tokenized-stocks/prices",
+    headers=headers,
+    params={
+        "ticker": "NVDAc",
+        "start_time": "2026-11-25",
+        "end_time": "2026-11-26",
+        "limit": 100,
+    },
+).json()
+
+print(resp["ticker"], resp["venue"], "ISIN:", resp["isin"], "rows:", len(resp["prices"]))
+for pt in resp["prices"][:5]:
+    print(pt["time"], "per share:", pt["price_per_share"], "NAV:", pt["nav_price"], "gap %:", pt["gap_percent"], "USDC:", pt["pool_usdc"])
+```
+
+```bash
+# Historical 1-minute closes for an OKX stock perpetual swap
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/tokenized-stocks/prices?ticker=NVDA-USDT-SWAP&start_time=2026-11-25T14:00:00Z&limit=50"
+```

@@ -1,0 +1,87 @@
+---
+title: "Crypto Screener API: 77 Technical and OI Metrics"
+sidebarTitle: "Crypto screener"
+description: "Screen OKX crypto spot, perpetual and futures markets over POST with AND/OR conditions across 77 technical rating, RSI, MACD, volume and OI metrics."
+keywords: ["crypto market scanner", "RSI screener API", "technical rating screener", "crypto crossover screener", "multi-timeframe crypto screener", "perpetual futures screener", "altcoin screener", "AI agent crypto screener", "MCP crypto data"]
+openapi: "openapi.yaml POST /crypto/screener"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint screens live snapshots of OKX USDT markets with a JSON body sent by `POST`. Each condition compares one of 77 metrics, from composite technical ratings, RSI, MACD and moving averages to open interest and funding, with a number, a range or another metric. A condition can also detect a crossover or read its own timeframe, and the matches come back sorted with the metrics the screen used. Call [`/crypto/screener/metrics`](/crypto/screener-metrics) first to read every valid metric ID.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | `market_type`: `spot`, `swap` (default) or `futures`, OKX USDT instruments |
+| Timeframes | `timeframe`: `5m`, `15m`, `1H` (default), `4H` or `1D`, the bars technical metrics are computed on; a condition can set its own |
+| Universe | `universe`: `all` (default) or `altcoins`, which leaves out BTC-base pairs; `tickers` narrows it to a list of up to 200 instruments |
+| Conditions | Up to 12, joined by `combine`: `AND` (default) or `OR` |
+| Results | `limit` from `1` to `200` (default `50`), ordered by `sort` (default `volume24h`, descending) |
+| MCP tool | `screen_crypto_markets` on the [data API MCP server](/mcp-server) |
+
+## Request body
+
+- **Comparisons.** Each entry in `conditions` has a `metric`, an `operator` and exactly one right-hand side: `value`, a number, or `right_metric`, another metric ID. `lt`, `lte`, `gt`, `gte` and `eq` compare the newest values. `right_multiplier` scales `right_metric`, so `{"metric": "price", "operator": "gt", "right_metric": "ema200", "right_multiplier": 1.05}` keeps markets trading more than 5% above their 200 EMA.
+- **Ranges.** `between` keeps values from `value` to `upper_value`, both included, and `outside` keeps values below `value` or above `upper_value`, as in `{"metric": "rsi14", "operator": "between", "value": 40, "upper_value": 60}`.
+- **Crossovers.** `crosses_above` matches when the metric was at or below the right-hand side on the previous bar and is above it on the newest bar; `crosses_below` is the mirror. A MACD bullish cross is `{"metric": "macd.macd", "operator": "crosses_above", "right_metric": "macd.signal"}`. Crossovers need the previous bar, so they work on price, volume and indicator metrics, not on 24-hour ticker, performance or derivatives metrics.
+- **Timeframe per condition.** A condition with `timeframe` reads its metrics on that bar, such as a daily RSI inside a `1H` screen: `{"metric": "rsi14", "operator": "gt", "value": 50, "timeframe": "1D"}`. Its values come back in `mtf_metrics`.
+- **Ratings.** `technicalRating`, `oscillatorRating` and `trendRating` run from `-1` to `1`. A technical rating of `0.5` or more reads as a strong buy, `0.1` or more as a buy, `-0.1` or less as a sell and `-0.5` or less as a strong sell.
+- **Watchlists.** `tickers` takes up to 200 OKX instrument IDs, such as `BTC-USDT-SWAP`, and the screen evaluates only those.
+- **Validation.** A condition with both or neither of `value` and `right_metric`, a range without an `upper_value` of at least `value`, an `upper_value` on any other operator, or a `right_multiplier` without `right_metric` returns `400`, as does any field the schema does not list.
+- **Empty screens.** Without `conditions`, the answer lists every active instrument of the universe in `sort` order.
+- **Sort.** `sort.metric` is any metric ID, read on the request `timeframe`, and `sort.direction` is `desc` (default) or `asc`; instruments missing that metric always sort last.
+- **Metric IDs.** Multi-output indicators use dotted IDs, such as `macd.histogram`, `bollinger.width`, `adx14.plusDI` or `supertrend.direction`. Derivatives metrics such as `openInterestUsd`, `fundingRate` and `takerBuyRatio1h` have values only for swaps and futures.
+
+## Response
+
+- **Counts.** `total_scanned` is the instruments evaluated in the universe, `matched` those that pass, and `returned` the rows in `results`. Darvas evaluates every condition on every instrument of the universe, so `matched` is exact and `complete` is `true`.
+- **Rows.** Each result carries `ticker` (such as `BTC-USDT-SWAP`), `price`, `candle_time` (the start of the newest evaluated bar), `updated_at` (when its snapshot refreshed) and `metrics`, keyed by metric ID. `metrics` holds `price`, the sort metric and every metric the conditions name on the request timeframe. `mtf_metrics` holds, per timeframe, the values that conditions with their own `timeframe` read, for price and the metrics the screener keeps on every timeframe, such as the ratings, `rsi14`, `relativeVolume` and `distEma200Pct`. A metric without a value is left out.
+- **Freshness.** `as_of` is the newest snapshot update among the returned rows, in UTC. When the screener service cannot answer, the request returns `503`.
+
+For open interest buildup and decay ranked by contract, see [`/crypto/derivatives/oi-scan`](/crypto/open-interest-scanner). For indicator history of one market, see [`/crypto/indicators`](/crypto/technical-indicators). For candles and instruments, see [`/crypto/prices`](/crypto/prices) and [`/crypto/tickers`](/crypto/tickers).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.post(
+    "https://api.darvas.app/v1/crypto/screener",
+    headers=headers,
+    json={
+        "market_type": "swap",
+        "timeframe": "1H",
+        "universe": "altcoins",
+        "combine": "AND",
+        "conditions": [
+            {"metric": "technicalRating", "operator": "gte", "value": 0.5},
+            {"metric": "rsi14", "operator": "between", "value": 50, "upper_value": 70},
+            {"metric": "macd.macd", "operator": "crosses_above", "right_metric": "macd.signal"},
+            {"metric": "price", "operator": "gt", "right_metric": "ema200", "right_multiplier": 1.02},
+            {"metric": "distEma200Pct", "operator": "gt", "value": 0, "timeframe": "4H"},
+            {"metric": "fundingRate", "operator": "lt", "value": 0.01},
+        ],
+        "sort": {"metric": "relativeVolume", "direction": "desc"},
+        "limit": 25,
+    },
+)
+resp.raise_for_status()
+screen = resp.json()
+
+print("Scanned:", screen["total_scanned"], "Matched:", screen["matched"])
+for row in screen["results"]:
+    m = row["metrics"]
+    h4 = row.get("mtf_metrics", {}).get("4H", {})
+    print(row["ticker"], row["price"], "Rating:", m.get("technicalRating"), "RSI:", m.get("rsi14"), "4H above EMA200 %:", h4.get("distEma200Pct"))
+```
+
+```bash
+# Watchlist screen: daily RSI below 35 or price more than 3% below its 50 SMA
+curl -X POST "https://api.darvas.app/v1/crypto/screener" \
+  -H "X-API-KEY: $DARVAS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"market_type":"spot","timeframe":"4H","combine":"OR","tickers":["BTC-USDT","ETH-USDT","SOL-USDT","DOGE-USDT"],"conditions":[{"metric":"rsi14","operator":"lt","value":35,"timeframe":"1D"},{"metric":"price","operator":"lt","right_metric":"sma50","right_multiplier":0.97}],"sort":{"metric":"technicalRating","direction":"asc"},"limit":10}'
+```

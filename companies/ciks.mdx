@@ -1,0 +1,48 @@
+---
+title: "SEC CIK Number Directory & Lookup API"
+sidebarTitle: "Supported CIKs"
+description: "List ten-digit SEC CIK identifiers for operating companies and every tickered filer in one sorted response to map entities before SEC API queries."
+noindex: true
+keywords: ["CIK list", "SEC CIK codes", "Central Index Key lookup", "SEC company identifiers", "MCP CIK lookup", "AI agent SEC identifiers"]
+openapi: "openapi.yaml GET /company/facts/ciks"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists SEC Central Index Keys (CIKs) for [Company Facts](/companies/profile): every filer SEC classes as an operating company, and every filer with a ticker. Individuals, such as insiders who file Form 4, and other filers without a ticker are left out of the list, though `/company/facts?cik=` still answers for any SEC filer.
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `resource: "company_facts"` and `ciks`, sorted in ascending order |
+| Format | Ten-digit strings with leading zeros, such as `0000320193` |
+| Size | One response, no pagination, up to 100,000 CIKs |
+| Parameters | None |
+| MCP tool | `list_company_facts_ciks` on the [data API MCP server](/mcp-server) |
+
+## Usage
+
+A CIK never changes when a company renames itself or changes its ticker, so it is the safer key for bulk jobs and backtests. Pass a CIK with or without leading zeros to `/company/facts?cik=`. For the ticker list, use [Company Facts Tickers](/companies/tickers); the same CIK list answers [SEC Filings CIKs](/sec-edgar/filings-ciks).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1"
+
+ciks = requests.get(f"{base}/company/facts/ciks", headers=headers).json()["ciks"]
+print(len(ciks), "CIKs, first:", ciks[:3])
+
+# Profile of the first few companies by CIK.
+for cik in ciks[:3]:
+    facts = requests.get(f"{base}/company/facts", headers=headers, params={"cik": cik}).json()["company_facts"]
+    print(cik, facts["name"], facts["entity_type"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/company/facts/ciks"
+```

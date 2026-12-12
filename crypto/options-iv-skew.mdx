@@ -1,0 +1,60 @@
+---
+title: "Crypto Options IV Skew & Term Structure API"
+sidebarTitle: "Options IV skew"
+description: "Measure BTC, ETH and SOL options ATM implied volatility, 25-delta risk reversal, butterfly, term structure regime and IV minus realized vol spreads."
+keywords: ["implied volatility skew API", "25 delta risk reversal", "volatility term structure API", "implied vs realized volatility", "BTC options skew", "25 delta butterfly", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/derivatives/iv-skew"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint computes the volatility surface summary of a coin-margined USD option family on OKX, such as `BTC-USD`, `ETH-USD` or `SOL-USD`. For each expiry it returns the at-the-money implied volatility, the 25-delta call and put IV, the 25-delta risk reversal (`rr25`) and butterfly (`bf25`). It adds the ATM term structure with its slope and regime, and the 7, 30 and 90-day realized volatility of the spot market with the implied minus realized spread. Every volatility is an annualized decimal (`vol_unit: "annualized_decimal"`, so `0.54` is 54 percent).
+
+| Coverage | Details |
+| --- | --- |
+| Exchange | OKX options (`exchange: "okx"`) |
+| Underlyings | `underlying`: a USD option family such as `BTC-USD` (default), `ETH-USD` or `SOL-USD` |
+| Per expiry | `atm_iv`, `atm_strike`, `call_25d_iv`, `put_25d_iv`, `rr25`, `bf25`, `forward_price`, `days_to_expiry`, `contract_count` |
+| Term structure | Front and back ATM IV, `slope` and `regime` (`contango`, `backwardation` or `flat`) |
+| Realized volatility | `include_realized_vol=true` (default) adds 7, 30 and 90-day realized volatility and IV minus RV spreads |
+| MCP tool | `get_crypto_options_iv_skew` on the [data API MCP server](/mcp-server) |
+
+## How the values are computed
+
+- **ATM IV.** For each expiry, Darvas takes the call and the put whose delta is closest to 0.5 and averages their mark IV (one side's IV when only one exists); `atm_strike` is the strike of that call, or of the put when no call exists.
+- **25-delta wings.** `call_25d_iv` and `put_25d_iv` are the mark IV of the call and put whose absolute delta is closest to 0.25, within 0.10 of it, else `null`. `rr25` is `call_25d_iv` minus `put_25d_iv`, so a negative value means puts are priced richer; `bf25` is the average of the two wings minus `atm_iv`. Both are `null` without both wings.
+- **Expiry rows.** `expiries` is sorted nearest first, with `expiry` (`YYMMDD`), `expiry_date`, `days_to_expiry` (calendar days to 08:00 UTC on the expiry date) and `contract_count`, the valid contracts behind the row.
+- **Term structure.** `front_expiry` and `back_expiry` are the nearest and farthest expiries in `expiries`, and `slope` is `back_atm_iv` minus `front_atm_iv`. `regime` is `contango` above 0.005, `backwardation` below minus 0.005 and `flat` between; `slope` and `regime` are `null` with fewer than two expiries. `points` lists every expiry's ATM IV in order.
+- **Realized volatility.** `rv_7d`, `rv_30d` and `rv_90d` are close-to-close realized volatility of the OKX spot market `spot_ticker` (such as `BTC-USDT`) from daily candles, annualized with the square root of 365, and `null` when too few candles exist. The spreads use the `reference_expiry`, the expiry closest to 30 days out: `iv_rv_spread_30d` is `reference_atm_iv` minus `rv_30d`, and so on. With `include_realized_vol=false`, `realized_vol` is `null`.
+
+A family without options data returns `404`. For the contracts and Greeks behind these numbers, see [`/crypto/derivatives/option-chain`](/crypto/options-chain). For spot candles, see [`/crypto/prices`](/crypto/prices).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+skew = requests.get(
+    "https://api.darvas.app/v1/crypto/derivatives/iv-skew",
+    headers=headers,
+    params={"underlying": "BTC-USD"},
+).json()
+
+term = skew["term_structure"]
+print("Regime:", term["regime"], "Slope:", term["slope"], "As of:", skew["as_of"])
+for row in skew["expiries"]:
+    print(row["expiry_date"], "DTE:", row["days_to_expiry"], "ATM IV:", row["atm_iv"], "RR25:", row["rr25"], "BF25:", row["bf25"])
+
+rv = skew["realized_vol"]
+if rv is not None:
+    print("Reference:", rv["reference_expiry"], "IV:", rv["reference_atm_iv"], "RV 30d:", rv["rv_30d"], "IV-RV 30d:", rv["iv_rv_spread_30d"])
+```
+
+```bash
+# ETH-USD skew and term structure without realized volatility
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/derivatives/iv-skew?underlying=ETH-USD&include_realized_vol=false"
+```

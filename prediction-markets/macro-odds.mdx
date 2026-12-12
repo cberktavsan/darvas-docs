@@ -1,0 +1,46 @@
+---
+title: "FOMC & CPI Market-Implied Odds API"
+sidebarTitle: "Macro odds"
+description: "See what Kalshi and Polymarket price for the next FOMC decisions, the Fed funds rate, CPI, payrolls, unemployment, GDP and a recession, normalized to 100."
+keywords: ["FOMC odds API", "Fed rate cut probability", "CPI prediction market", "recession odds", "market implied probabilities"]
+openapi: "openapi.yaml GET /prediction-markets/macro-odds"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint reads what Kalshi and Polymarket traders price for US macro events: the next FOMC decisions, the Fed funds rate, the number of rate cuts, CPI and core CPI, payrolls, unemployment, GDP and a US recession. Exclusive outcomes are normalized to sum to 100, a ladder of above-strike contracts gets its implied median, and each FOMC meeting gets hike, hold and cut odds.
+
+`fed_consensus` combines both venues for each meeting.
+
+| Coverage | Details |
+| --- | --- |
+| Indicators | `fed_decision`, `fed_rate`, `rate_cuts`, `cpi_mom`, `core_cpi_mom`, `cpi_yoy`, `payrolls`, `unemployment`, `gdp`, `recession` |
+| Venues | `kalshi`, `polymarket` or `all` |
+| Events | 1 to 6 upcoming events per indicator and venue; 3 by default |
+| MCP tool | `list_prediction_macro_odds` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/prediction-markets/macro-odds",
+    headers=headers,
+    params={
+        "indicator": "fed_decision",
+        "events": 2,
+    },
+).json()
+for event in answer["macro_odds"]:
+    print(event["indicator"], event["venue"], event["title"], event["most_likely"])
+print(answer["fed_consensus"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prediction-markets/macro-odds?indicator=fed_decision&events=2"
+```

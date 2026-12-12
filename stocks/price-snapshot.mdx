@@ -1,0 +1,34 @@
+---
+title: "Latest US Stock Price Snapshot & Quote API"
+sidebarTitle: "Price snapshot"
+description: "Get the latest US stock price, daily change, percent move and timestamp for one equity ticker, refreshed every 30 minutes during market hours."
+keywords: ["latest price", "quote"]
+openapi: "openapi.yaml GET /prices/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+During the US session Darvas reads every stock's latest price every half hour, so `price` is up to 30 minutes old. Outside the session it is the last close, and `time` is 16:00 New York time of that day. `day_change` compares `price` with the close of the session before.
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | US stocks listed by [Snapshot Tickers](/stocks/snapshot-tickers) |
+| Freshness | Updated every 30 minutes during US market hours; last close at 16:00 New York time outside the session |
+| Fields | `ticker`, `price`, `day_change`, `day_change_percent`, `time` and `time_milliseconds` |
+| MCP tool | `get_price_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+snapshot = requests.get(
+    "https://api.darvas.app/v1/prices/snapshot",
+    headers=headers,
+    params={"ticker": "AAPL"},
+).json()["snapshot"]
+print(snapshot["price"], snapshot["day_change_percent"])
+```

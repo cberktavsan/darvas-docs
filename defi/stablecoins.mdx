@@ -1,0 +1,54 @@
+---
+title: "Stablecoin Supply, Market Cap & Peg Data API"
+sidebarTitle: "Stablecoins"
+description: "Track circulating supply, chain distribution, mint/burn flows and peg prices across USDT, USDC, USDe, DAI and other major crypto stablecoins via API."
+keywords: ["stablecoin supply API", "USDT USDC circulation API", "stablecoin market cap data", "stablecoin peg price", "on-chain liquidity API", "DeFi stablecoins", "MCP DeFi data"]
+openapi: "openapi.yaml GET /defi/stablecoins"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns global circulating supply across fiat-backed, crypto-backed, and algorithmic stablecoins ranked descending by `circulating_usd`. Each entry includes prior-day and prior-week supply snapshots, current USD price, peg denomination, collateral mechanism, and active issuing blockchains.
+
+| Coverage | Details |
+| --- | --- |
+| Universe | Global circulating stablecoins across USD, EUR, and other currency pegs |
+| Filters | Optional `symbol` (exact case-insensitive ticker such as `USDT` or `USDC`) and `peg_type` (exact case-insensitive match such as `peggedUSD` or `peggedEUR`) |
+| Ordering and limit | Sorted descending by `circulating_usd`; `limit` from `1` to `200` stablecoins (default `50`) |
+| Freshness | Snapshot refreshed every 5 minutes |
+| MCP tool | `list_stablecoin_supply` on the [data API MCP server](/mcp-server) |
+
+## Supply deltas and peg fields
+
+Use prior-period circulation fields to measure net minting and redemptions without fetching separate historical series.
+
+- **Net issuance math.** Subtract `circulating_prev_day_usd` or `circulating_prev_week_usd` from `circulating_usd` to compute 24-hour and 7-day net supply expansion or contraction. Either prior field is `null` if unreported for a newer stablecoin.
+- **Peg health and mechanism.** `price` gives the current USD market price for peg-deviation monitoring. `peg_type` names the reference peg (for example `peggedUSD` or `peggedEUR`), and `peg_mechanism` describes the backing model (`fiat-backed`, `crypto-backed`, or `algorithmic`).
+- **Chain footprint.** `chains` lists every blockchain where the stablecoin circulates, such as `Ethereum`, `Tron`, `Arbitrum`, and `Solana`.
+- **Related endpoints.** Combine stablecoin supply trends with [`/defi/protocols`](/defi/protocols-tvl) for protocol TVL, [`/defi/yields`](/defi/yields) with `stablecoin_only=true` for stablecoin lending rates, [`/crypto/etf-flows`](/crypto/etf-flows) for spot ETF inflows, and [`/crypto/prices`](/crypto/prices) for `ALLUSD` spot and swap candles.
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/defi/stablecoins",
+    headers=headers,
+    params={"peg_type": "peggedUSD", "limit": 10},
+).json()
+
+for sc in resp["stablecoins"]:
+    prev_week = sc["circulating_prev_week_usd"]
+    delta_7d = sc["circulating_usd"] - prev_week if prev_week is not None else None
+    print(sc["symbol"], "price:", sc["price"], "supply USD:", sc["circulating_usd"], "7d delta USD:", delta_7d)
+```
+
+```bash
+# Inspect Tether (USDT) circulating supply and issuing chains
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/stablecoins?symbol=USDT"
+```

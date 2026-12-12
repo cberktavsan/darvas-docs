@@ -1,0 +1,44 @@
+---
+title: "Corporate Bitcoin Treasury Holdings API"
+sidebarTitle: "Crypto treasuries"
+description: "List the bitcoin, ether and other crypto public companies hold from their 10-K and 10-Q XBRL: fair value, cost, unrealized gain and units, cited to each filing."
+keywords: ["bitcoin treasury companies API", "corporate crypto holdings", "ASU 2023-08", "public company bitcoin"]
+openapi: "openapi.yaml GET /sec/crypto-treasuries"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the crypto assets public companies hold, from the us-gaap tags of FASB ASU 2023-08 in their 10-K and 10-Q XBRL: fair value, cost basis, unrealized gain and units by the asset each unit names, each value cited to its filing.
+
+Without a company, each company's latest period, largest fair value first; with a ticker or CIK, that company's history.
+
+| Coverage | Details |
+| --- | --- |
+| Assets | `BTC`, `ETH`, `SOL`, `XRP`, `USDC` and `USDT` |
+| Coverage | 10-K and 10-Q filers that tag crypto assets at fair value |
+| Results | Up to 50 companies or periods by default |
+| MCP tool | `list_crypto_treasuries` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/sec/crypto-treasuries",
+    headers=headers,
+    params={
+        "asset": "BTC",
+    },
+).json()
+for period in answer["treasuries"]:
+    print(period["ticker"], period["period_end"], period["fair_value_usd"], period["holdings"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/sec/crypto-treasuries?asset=BTC"
+```

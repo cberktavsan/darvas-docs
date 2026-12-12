@@ -1,0 +1,95 @@
+---
+title: "API Keys, Credits, Rate Limits & Error Codes"
+sidebarTitle: "Authentication & pricing"
+description: "Authenticate with X-API-KEY or Bearer token, compare unified Darvas Pro, Max and Ultra call quotas, concurrency limits, Retry-After and error codes."
+keywords: ["API key", "rate limit", "credits", "call credits", "concurrency limit", "429", "Retry-After", "error codes"]
+---
+
+## API keys
+
+Send the key in the `X-API-KEY` header, or as a Bearer token:
+
+```bash
+curl "https://api.darvas.app/v1/filings?ticker=AAPL" -H "X-API-KEY: dvk_..."
+curl "https://api.darvas.app/v1/filings?ticker=AAPL" -H "Authorization: Bearer dvk_..."
+```
+
+The earlier base URL, `https://darvas.app/api/data/v1`, still answers every request with the same key, and its `next_page_url` links stay on that host.
+
+Create keys in Darvas under **Settings → Data API**. Live key limits follow your plan (`3` on Darvas Pro, `10` on Max, and `25` on Ultra); each key's secret is shown once, when it is made. Rename or revoke a key on the same page, and a revoked key stops working at once.
+
+Keep keys on servers. A key in browser code or a public repository can be read by anyone: revoke it and create a new one. A key Darvas issued to you by email keeps the limits agreed with it, and [support@darvas.app](mailto:support@darvas.app) revokes it.
+
+## OAuth for MCP clients
+
+The Darvas API MCP server at `https://api.darvas.app/mcp` also accepts an OAuth 2.1 access token with the `data:read` scope, so an MCP client such as Claude.ai or ChatGPT can sign in without a key. A call with the token uses your account's plan, credits and rate limit, as a call with one of its keys does. The REST API at `https://api.darvas.app/v1` takes API keys only. [Sign in with OAuth](/mcp-server#sign-in-with-oauth) gives the metadata URL, the token rules and the client setup.
+
+## Plans and credits
+
+Darvas uses one unified 4-plan ladder covering the workspace, automation, webhooks, and the Data API (there is no separate Data API subscription). Every key you create shares your account's plan and monthly call quota.
+
+Pricing is strictly call-based: **1 credit = 1 successful call** (up to `1,000` rows per page, with no endpoint multipliers). Empty responses, `4xx` refusals, `5xx` errors, FINRA [`/short-volume`](/stocks/short-volume), MCP metadata (`tools/list`, `search_data_tools`, resources, prompts), and own-account MCP at `https://darvas.app/mcp` ([Terminal MCP](/terminal-mcp), OAuth sign-in instead of an API key) cost **0 credits**.
+
+| Plan | Price | Data API & MCP calls/mo | RPM | Concurrent | Live keys | Webhooks | Account MCP (`0` credits) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Darvas Free | `$0` | `0` | `0` | `0` | `0` | `0` | `20` RPM |
+| Darvas Pro | `$20/mo` or `$200/yr` | `250,000` | `1,200` | `4` | `3` | `10` (`50,000` deliveries/mo) | `60` RPM |
+| Darvas Max | `$100/mo` or `$1,000/yr` | `2,500,000` | `3,600` | `10` | `10` | `30` (`300,000` deliveries/mo) | `180` RPM |
+| Darvas Ultra | `$200/mo` or `$2,000/yr` | `6,000,000` | `6,000` | `20` | `25` | `100` (`1,500,000` deliveries/mo) | `360` RPM |
+
+Each plan sets what you can do with the data:
+
+| Plan | Data use | Support |
+| --- | --- | --- |
+| Darvas Pro | Personal | Standard |
+| Darvas Max | Personal and internal team research | Standard |
+| Darvas Ultra | Internal commercial use, plus redistribution of US public-domain data (SEC, Fed, BLS, BEA, CFTC) and licensed partner data | Priority SLA |
+
+Data without a redistribution license stays inside your company, and no plan allows reselling it.
+
+**Monthly resets and top-ups:** Monthly plan credits reset at `00:00 UTC` on the first day of each calendar month. Optional non-expiring top-up packs cost **`$10` per `100,000` calls** and spend automatically once your monthly plan allowance runs out. Top-ups apply to paid plans only, not to Darvas Free. Apify Store Actors use their own pay-per-event pricing.
+
+## Rate limits, concurrency and headers
+
+Every answer carries the account's per-minute limit in `X-RateLimit-Limit`. The per-minute limit and concurrent request limit cover all keys of an account, and each Data MCP message counts as one request.
+
+- Exceeding your per-minute rate limit answers HTTP `429` with `RATE_LIMITED` and `Retry-After` (seconds to wait).
+- Exceeding your in-flight concurrency limit (`4` on Pro, `10` on Max, `20` on Ultra) answers HTTP `429` with `CONCURRENCY_LIMIT` and `Retry-After: 1`.
+- Temporary platform-wide concurrency pressure answers HTTP `503` with `BUSY` and `Retry-After: 1`.
+
+Answers to API keys also carry quota headers:
+
+| Header | Meaning |
+| --- | --- |
+| `X-Quota-Unit` | Always `credits`. |
+| `X-Credits-Used` | The credits this answer cost: `1` for a successful non-empty call, `0` for an empty answer, an error, or FINRA `/short-volume`. |
+| `X-Quota-Limit` | Your monthly plan call allowance plus your non-expiring top-up credit balance when the request came in. |
+| `X-Quota-Remaining` | The credits left after this answer. |
+| `X-Quota-Reset` | When the monthly plan credits reset (first day of the next calendar month at `00:00 UTC`), in Unix seconds. |
+
+Once both your monthly allowance and top-up balance reach `0`, further billable calls answer HTTP `429` with `QUOTA_EXCEEDED` until the monthly reset or a top-up pack is added.
+
+## Errors
+
+Errors are JSON with a stable `error` code and an English `message`.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | A parameter is missing or malformed. The message names it. |
+| 400 | `FILING_COMPANY_MISMATCH` | The accession number belongs to another company. The message names the `ticker` or `cik` to retry with. |
+| 400 | `FILING_TYPE_MISMATCH` | The accession number is a different form from `filing_type`. The message names the form to retry with. |
+| 400 | `LIMIT_REACHED` | Every webhook destination or API key the plan allows is active. Delete or revoke one first. |
+| 401 | `UNAUTHORIZED` | The key is missing, unknown or revoked. |
+| 403 | `PLAN_REQUIRED` | The account is on Darvas Free and has no active Darvas API plan. |
+| 404 | `NOT_FOUND` | No company has this ticker or CIK, or the filing or record does not exist. The message says which. |
+| 404 | `ITEMS_NOT_FOUND` | A requested item is not in the filing. The message lists the items the filing has. |
+| 429 | `RATE_LIMITED` | Too many requests this minute. Retry after `Retry-After`. |
+| 429 | `CONCURRENCY_LIMIT` | Too many in-flight requests for your plan's concurrency cap (`4` Pro, `10` Max, `20` Ultra). Retry after `Retry-After` (`1` second). |
+| 429 | `QUOTA_EXCEEDED` | Your monthly plan credits and top-up balance are used up. |
+| 500 | `INTERNAL_ERROR` | Darvas failed. The error is reported to the team. |
+| 503 | `BUSY` | Temporary upstream concurrency saturation. Retry after `Retry-After` (`1` second). |
+| 503 | `UNAVAILABLE` | The data store is down. Retry later. |
+
+```json
+{ "error": "NOT_FOUND", "message": "No company has this ticker or CIK" }
+```

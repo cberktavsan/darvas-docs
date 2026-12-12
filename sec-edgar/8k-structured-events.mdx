@@ -1,0 +1,45 @@
+---
+title: "Structured 8-K Events API: CEO, Auditor, Cyber"
+sidebarTitle: "Structured 8-K events"
+description: "Read 8-K executive changes, shareholder votes, auditor changes, non-reliance notices and cyber incidents as structured fields with their source sentences."
+keywords: ["8-K executive change API", "auditor change API", "Item 1.05 cybersecurity", "non-reliance 4.02", "8-K data extraction"]
+openapi: "openapi.yaml GET /events/8k-structured"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists 8-Ks of every company that report one of five material events: an executive change (Item 5.02), a shareholder vote (5.07), an auditor change (4.01), non-reliance on financial statements (4.02) or a material cybersecurity incident (1.05). Each event carries fields read from the item's text, such as the person and role of an executive change, with the sentences they come from.
+
+A filing not read yet answers `extraction_status: reading`, and Darvas reads it within a minute. Without a company or `start_date`, the last 30 days.
+
+| Coverage | Details |
+| --- | --- |
+| Events | `executive_change`, `shareholder_vote`, `auditor_change`, `non_reliance`, `cybersecurity_incident` |
+| Coverage | 8-Ks of every SEC filer |
+| Pages | Up to 100 filings a page with `next_page_url` |
+| MCP tool | `list_structured_eight_k_events` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/events/8k-structured",
+    headers=headers,
+    params={
+        "category": "auditor_change",
+        "limit": 25,
+    },
+).json()
+for event in answer["events"]:
+    print(event["filing_date"], event["ticker"], event["category"], event["details"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/events/8k-structured?category=auditor_change&limit=25"
+```

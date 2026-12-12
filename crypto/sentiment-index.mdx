@@ -1,0 +1,42 @@
+---
+title: "Crypto Fear & Greed and Altcoin Season API"
+sidebarTitle: "Sentiment index"
+description: "Read the Darvas Crypto Sentiment index from 0 fear to 100 greed, with every component, input, formula and weight, and the Altcoin Season index."
+keywords: ["crypto fear and greed API", "altcoin season index", "crypto sentiment API", "market sentiment indicator"]
+openapi: "openapi.yaml GET /crypto/sentiment"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns two indices computed only from market data Darvas reads itself. The Darvas Crypto Sentiment index runs from 0 (extreme fear) to 100 (extreme greed) and weighs Bitcoin's trend against its 125-day average, its 30-day volatility against the past year's, perpetual funding weighted by open interest, the share of the busiest pairs that rose in 24 hours, and the Coinbase premium. Every component shows its input, formula and weight; one that cannot be read is named and the others' weights are scaled to sum to one.
+
+The Altcoin Season index is the share of the 50 busiest coins whose 90-day return beat Bitcoin's: 75 or more is altcoin season, 25 or less Bitcoin season. Both refresh every five minutes.
+
+| Coverage | Details |
+| --- | --- |
+| Sentiment bands | `extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed` |
+| Altcoin season | 50 busiest spot coins, stablecoins and wrapped tokens left out |
+| Refresh | Every five minutes |
+| MCP tool | `get_crypto_sentiment` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/sentiment",
+    headers=headers,
+).json()
+print(answer["sentiment"]["score"], answer["sentiment"]["label"])
+for component in answer["sentiment"]["components"]:
+    print(component["name"], component["score"], component["effective_weight"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/sentiment"
+```

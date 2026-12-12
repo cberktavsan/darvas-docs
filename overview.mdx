@@ -1,0 +1,117 @@
+---
+title: "Financial Data API, MCP Server & Pine Script"
+sidebarTitle: "Overview"
+description: "Darvas docs for the financial data API, MCP server, SEC EDGAR filings, stock, macro, crypto order flow, DeFi, prediction markets and Pine Script."
+keywords: ["financial data API", "stock market API", "SEC EDGAR API", "MCP server"]
+---
+
+## Make a request
+
+```bash
+curl -G "https://api.darvas.app/v1/financials/income-statements" \
+  -d "ticker=NVDA" -d "period=annual" -d "limit=2" \
+  -H "X-API-KEY: $DARVAS_API_KEY"
+```
+
+<CardGroup cols={2}>
+  <Card title="Darvas API quickstart" icon="code" href="/quickstart">
+    Make your first request with an API key in five minutes.
+  </Card>
+  <Card title="MCP server" icon="server" href="/mcp-server">
+    Call every data tool from Claude Code, Codex, Cursor, VS Code, Windsurf or your own agent.
+  </Card>
+  <Card title="Docs for AI agents" icon="book-open" href="/ai-agents">
+    llms.txt, Markdown pages, the docs MCP server, and which tool answers which question.
+  </Card>
+  <Card title="Market coverage" icon="database" href="/market-coverage">
+    The markets, companies and history each dataset covers, and how fast it updates.
+  </Card>
+  <Card title="Insider trades" icon="user-tie" href="/ownership/insider-trading">
+    Form 4 and 5 transactions since 2006, read about a minute after each filing.
+  </Card>
+  <Card title="Custom indicators" icon="chart-line" href="/pine-script/introduction">
+    Write Pine Script indicators for Darvas charts, or describe one to the Darvas assistant.
+  </Card>
+</CardGroup>
+
+Jump straight to a guide:
+
+- **API and data.** [Darvas API quickstart](/quickstart), [Authentication and pricing](/authentication), [Market coverage](/market-coverage), [Insider trades](/ownership/insider-trading), and [Webhooks](/webhooks).
+- **MCP and AI agents.** [MCP server](/mcp-server), [MCP sandbox](/mcp-sandbox), [Terminal MCP](/terminal-mcp), and [Docs for AI agents](/ai-agents).
+- **Workspace and charts.** [Workspace webhooks](/pro/webhooks) and [Pine Script custom indicators](/pine-script/introduction).
+
+## API conventions
+
+Every endpoint follows the same rules:
+
+| Rule | Value |
+| --- | --- |
+| Base URL | `https://api.darvas.app/v1` |
+| Authentication | The key in the `X-API-KEY` header, or `Authorization: Bearer`. See [Authentication & pricing](/authentication). |
+| Plans and credits | Included in Darvas Pro (`$20/mo` or `$200/yr`, 250,000 calls/mo), Max (`$100/mo` or `$1,000/yr`, 2,500,000 calls/mo), and Ultra (`$200/mo` or `$2,000/yr`, 6,000,000 calls/mo). `1 credit = 1 successful call` (up to 1,000 rows per page); empty responses, errors, FINRA short volume, and own-account MCP cost `0` credits. |
+| Companies | `ticker` or `cik`. UK and French companies take `ticker` and `market`, or `isin`. |
+| Dates | `YYYY-MM-DD` |
+| Pages | Follow `next_page_url` until the answer has none. See [Pagination](/pagination). |
+| Errors | JSON with a stable `error` code and a `message`. A `429` carries `Retry-After`. |
+| OpenAPI 3.1 spec | [`openapi.yaml`](https://docs.darvas.app/openapi.yaml), every operation |
+| Data MCP server | `https://api.darvas.app/mcp`, with the same key: 3 default tools (`search`, `execute`, `whoami`), or every tool with `?mode=full`. See [MCP server](/mcp-server). |
+| Docs MCP server | `https://docs.darvas.app/mcp`, with no key. See [Docs for AI agents](/ai-agents). |
+
+## What the API covers
+
+| Dataset | Endpoints | Covers | History |
+| --- | --- | --- | --- |
+| Company profiles and search | [`/company/facts`](/companies/profile), [`/companies/search`](/companies/search) | Every SEC filer (about 994,000) plus UK and French ESEF issuers, searchable by name, ticker, CIK, CUSIP, ISIN, FIGI or LEI | Active and delisted filers |
+| Company dossier | [`/company/dossier`](/companies/dossier) | A US stock's profile, price, technicals, valuation, earnings, insider trades, 13F holders and 8-K events in one call | The newest entries of each dataset |
+| Government contracts | [`/government/contracts`](/companies/government-contracts) | US federal prime contract awards of public companies with agency, amount, outlays and industry codes | Since fiscal 2008 |
+| SEC filings | [`/filings`](/sec-edgar/filings), [`/filings/feed`](/sec-edgar/filings-feed), [`/filings/items`](/sec-edgar/filing-items), [`/filings/items/requests/{request_id}`](/sec-edgar/filing-items-requests), [`/filings/events`](/sec-edgar/8k-events), [`/search`](/sec-edgar/full-text-search) | Every form, cross-company filing stream, 10-K, 10-Q and 8-K items, async item polls, 8-K events and full-text search | Since 1994 |
+| Structured 8-K, 10b5-1, crypto treasuries and Form D | [`/events/8k-structured`](/sec-edgar/8k-structured-events), [`/sec/rule-10b5-1`](/sec-edgar/rule-10b5-1-plans), [`/sec/crypto-treasuries`](/sec-edgar/crypto-treasuries), [`/filings/form-d`](/sec-edgar/form-d-offerings) | Parsed executive, vote, auditor and cyber 8-Ks, insider trading plans, FASB ASU 2023-08 crypto holdings and private Regulation D raises | Form D since 2008, structured filings as filed |
+| Financial statements | [`/financials`](/financials/all-statements), [`/financials/income-statements`](/financials/income-statements), [`/financials/balance-sheets`](/financials/balance-sheets), [`/financials/cash-flow-statements`](/financials/cash-flow-statements), [`/financials/search/line-items`](/financials/line-items) | About 20,600 SEC filers, plus UK and French companies, bundled or per statement and multi-company line item queries | Since 2009, and 10-Ks since 1993 |
+| As-reported statements and segments | [`/financials/as-reported`](/financials/as-reported-statements), [`/financials/segments`](/financials/segments) | Each filing's own XBRL lines, and values by product, region and segment | Since June 2009 |
+| XBRL facts and debt maturities | [`/financials/xbrl-facts`](/financials/xbrl-facts), [`/financials/debt-schedule`](/financials/debt-schedule) | Every non-dimensional `us-gaap`, `ifrs-full` and `dei` fact of a filer, and the debt due in each of the next five years | Every filing with XBRL data |
+| Ratios, extended metrics and screener | [`/financial-metrics`](/financials/metrics), [`/financial-metrics/snapshot`](/financials/metrics-snapshot), [`/financial-metrics/extended`](/financials/extended-metrics), [`/financial-metrics/catalog`](/financials/metrics-catalog), [`/financials/search/screener`](/financials/stock-screener) | Valuation, margins, returns, liquidity, leverage, growth and per-share ratios, formula catalog and multi-filter stock screening | With the statements and latest prices |
+| Quality scores, DCF and valuation history | [`/financials/scores`](/financials/quality-scores), [`/valuation/dcf`](/financials/dcf-valuation), [`/valuation/history`](/financials/valuation-history) | Altman Z, Piotroski F and Beneish M scores, two-stage FCFF DCF with WACC grid, and daily point-in-time valuation multiples | Annual, TTM and historical trading days |
+| Peer comparison | [`/financials/peer-comparison`](/financials/peer-comparison) | 2 to 20 US stocks side by side, with the peer group median of 12 metrics | The newest trailing twelve months |
+| Earnings, KPIs and guidance | [`/earnings`](/earnings/releases), [`/kpi/metrics`](/earnings/kpis), [`/kpi/guidance`](/earnings/guidance), [`/kpi/non-gaap`](/earnings/non-gaap) | 8-K earnings releases and the 10-Q or 10-K that follows | Releases since January 2023 |
+| Insider trades, screener and clusters | [`/insider-trades`](/ownership/insider-trading), [`/insider-trades/screener`](/ownership/insider-screener), [`/insider-trades/clusters`](/ownership/insider-cluster-buys) | Forms 4 and 5 transactions, cross-market role and value screens, and multi-insider cluster buys | Since 2006 |
+| Insider holdings | [`/insider-ownership`](/ownership/insider-holdings) | Forms 3 and 5 | Since 2006 |
+| Insider sale notices | [`/insider-trades/sale-notices`](/ownership/form-144-sale-notices) | Form 144 | Every XML notice, since April 2023 |
+| 5% owners | [`/beneficial-ownership`](/ownership/beneficial-13d-13g), [`/activist-ownership`](/ownership/activist-13d) | Schedules 13D and 13G | Since December 2024 |
+| Institutional holdings and 13F flows | [`/institutional-holdings`](/ownership/13f-institutional-holdings), [`/institutional-ownership/changes`](/ownership/13f-position-changes), [`/institutional-ownership/top-bought`](/ownership/13f-most-bought) | Form 13F positions, quarter-over-quarter changes, and most bought or sold stocks | Since 2013 |
+| Fund holdings and ownership summary | [`/index-funds`](/ownership/etf-fund-holdings), [`/ownership/summary`](/ownership/ownership-summary) | Form N-PORT of every registered fund and ETF, plus combined company ownership summary | N-PORT since 2019 |
+| IPOs | [`/ipos`](/sec-edgar/ipo-filings) | S-1, F-1, 424B4 | Since January 2025 |
+| News | [`/news`](/stocks/financial-news) | A company's 8-Ks, and Federal Reserve, SEC, BEA and BLS releases | Agency releases since November 2026 |
+| Stock prices | [`/prices`](/stocks/historical-prices), [`/prices/snapshot`](/stocks/price-snapshot), [`/prices/snapshot/market`](/stocks/market-snapshot), [`/dividends`](/stocks/dividends), [`/dividends/calendar`](/stocks/dividend-calendar), [`/splits`](/stocks/splits), [`/splits/calendar`](/stocks/stock-split-calendar) | About 10,000 Nasdaq, NYSE, Cboe and OTC stocks, full-market snapshots, cash dividends and splits, declared ones before their ex-date | Each stock's first session |
+| Stock technicals and risk statistics | [`/prices/technicals`](/stocks/technical-indicators), [`/prices/risk`](/stocks/risk-statistics) | SMA, EMA, RSI-14, MACD, Bollinger Bands, ATR-14, 52-week range, plus beta, alpha, Sharpe, Sortino, drawdown and 95% VaR | 280 bars for technicals; 6 months to 10 years for risk |
+| Tokenized stocks | [`/tokenized-stocks`](/tokenized-stocks/markets), [`/tokenized-stocks/prices/snapshot`](/tokenized-stocks/snapshot), [`/tokenized-stocks/prices`](/tokenized-stocks/prices), [`/tokenized-stocks/trades`](/tokenized-stocks/trades) | OKX stock swaps, Bybit xStocks and Coinbase stock tokens on Base, with live NAV snapshots | Prices as they trade, and stored price and trade history |
+| Fails to deliver | [`/fails-to-deliver`](/stocks/fails-to-deliver) | Every security with fails on a day | Since July 2009 |
+| Short volume | [`/short-volume`](/stocks/short-volume) | FINRA daily short sale volume, short-exempt volume and short ratio of every NMS symbol | One trading day per request |
+| Commitments of Traders | [`/cot`](/futures/commitment-of-traders), [`/cot/analytics`](/futures/cot-analytics) | About 960 futures markets with 52 and 156-week COT Index, positioning z-scores and crowding screens | Legacy reports since 1986 |
+| Economic calendar | [`/macro/economic-calendar`](/macro/economic-calendar) | Scheduled and published releases worldwide, with actual, forecast, previous and surprise | 7 days back to 14 days ahead by default |
+| Policy rates | [`/macro/interest-rates`](/macro/interest-rates), [`/macro/interest-rates/snapshot`](/macro/interest-rates-snapshot) | 31 central banks, historical series and one-call current rates snapshot | The Fed since 1954 |
+| Treasury yields and recession spreads | [`/macro/yield-curve`](/macro/treasury-yield-curve), [`/macro/yield-curve/snapshot`](/macro/treasury-yield-curve-snapshot), [`/macro/spreads`](/macro/yield-curve-spreads), [`/macro/liquidity`](/macro/fed-net-liquidity) | 14 Treasury tenors, 2s10s and 3m10y spreads, Sahm Rule, Fed net liquidity, TGA, reverse repo and SOFR | Yields since 1990; liquidity up to 365 days |
+| Inflation | [`/macro/inflation`](/macro/cpi-pce-inflation), [`/macro/inflation/snapshot`](/macro/inflation-snapshot) | CPI and PCE prices and latest release snapshot | CPI since 1947, PCE since 1959 |
+| Labor market | [`/macro/labor`](/macro/labor-market), [`/macro/labor/snapshot`](/macro/labor-market-snapshot) | Payrolls, household survey, JOLTS, jobless claims and latest snapshot | Payrolls since 1939 |
+| Growth and income | [`/macro/gdp`](/macro/gdp-income), [`/macro/gdp/snapshot`](/macro/gdp-snapshot) | GDP, profits, income, saving and latest snapshot | GDP since 1947 |
+| GPU rental prices | [`/macro/gpu-prices`](/macro/gpu-rental-prices), [`/macro/gpu-prices/snapshot`](/macro/gpu-prices-snapshot) | NVIDIA H100, H200, GB200 and A100, AMD MI300X, history and current hourly snapshot | Daily since 26 November 2026 |
+| Crypto prices and snapshots | [`/crypto/prices`](/crypto/prices), [`/crypto/prices/snapshot`](/crypto/price-snapshot), [`/crypto/tickers`](/crypto/tickers) | Darvas aggregated feeds (`ALLUSD` included) across OKX, Binance, Bybit, Hyperliquid, Coinbase, Kraken, Bitstamp, Deribit and Bitfinex | Live candles every minute |
+| Crypto footprint and order flow | [`/crypto/footprint`](/crypto/footprint-charts), [`/crypto/order-flow`](/crypto/order-flow), [`/crypto/trades`](/crypto/trades) | Darvas aggregated feeds and OKX, Binance, Bybit and Hyperliquid trades | Order flow for 13 months, raw trades for 90 days |
+| Crypto technical indicators | [`/crypto/indicators`](/crypto/technical-indicators) | SMA, EMA, RSI, MACD, Bollinger Bands, ATR, relative volume and returns on Darvas aggregated or single-exchange candles | Live across minute to monthly frames |
+| Crypto indices, sentiment and context | [`/crypto/index/prices`](/crypto/index-prices), [`/crypto/index/snapshot`](/crypto/index-snapshot), [`/crypto/prices/snapshot/market`](/crypto/market-snapshot), [`/crypto/volume/aggregated`](/crypto/aggregated-volume), [`/crypto/context`](/crypto/market-context), [`/crypto/hyperliquid/markets`](/crypto/hyperliquid-markets), [`/crypto/coinbase-premium`](/crypto/coinbase-premium), [`/crypto/sentiment`](/crypto/sentiment-index), [`/crypto/analytics`](/crypto/volatility-correlation) | Composite spot indices, 24-hour market snapshots, perpetual volume, Hyperliquid markets, Coinbase premium, Fear and Greed, Altcoin Season and volatility correlation analytics | Live and daily series |
+| Crypto order book and large trades | [`/crypto/order-book`](/crypto/order-book), [`/crypto/order-book/imbalance-history`](/crypto/order-book-imbalance), [`/crypto/large-trades`](/crypto/large-trades), [`/crypto/large-trades/zones`](/crypto/whale-trade-zones) | L2 books merged across OKX, Binance, Bybit and Hyperliquid, per-bar imbalance and slippage history, and whale trades with price zones | Live books, whale trades up to 7 days back and zones up to 30 days |
+| Crypto profiles and structure | [`/crypto/volume-profile`](/crypto/volume-profile), [`/crypto/volume-profile/fixed-range`](/crypto/fixed-range-volume-profile), [`/crypto/tpo`](/crypto/tpo-market-profile), [`/crypto/market-structure`](/crypto/market-structure) | Session and fixed range volume profiles, TPO market profiles, Smart Money Concepts, order blocks, fair value gaps and swings | Up to 30 sessions of profiles, and up to 500 candles of structure |
+| Crypto derivatives, basis and arbitrage | [`/crypto/derivatives`](/crypto/derivatives), [`/crypto/derivatives/snapshot`](/crypto/derivatives-snapshot), [`/crypto/derivatives/oi-scan`](/crypto/open-interest-scanner), [`/crypto/aggregated-derivatives`](/crypto/aggregated-derivatives), [`/crypto/funding-arbitrage`](/crypto/funding-arbitrage), [`/crypto/basis`](/crypto/basis) | Funding, open interest, basis term structure, cross-venue OI and CVD totals, funding spread scans and long-short ratios on OKX, Binance, Bybit and Hyperliquid | Series up to 30 days back and live scans |
+| Crypto options and volatility | [`/crypto/derivatives/option-chain`](/crypto/options-chain), [`/crypto/derivatives/iv-skew`](/crypto/options-iv-skew), [`/crypto/derivatives/options-analytics`](/crypto/options-analytics), [`/crypto/derivatives/dvol`](/crypto/dvol-index) | OKX, Deribit and Bybit option chains, Greeks, IV skew, max pain, dealer GEX walls and Deribit DVOL index with IV rank | Live chains and up to 1,000 days of DVOL |
+| Crypto liquidations | [`/crypto/liquidations`](/crypto/liquidations), [`/crypto/liquidations/heatmap`](/crypto/liquidation-heatmap) | Forced liquidation fills on OKX, Binance, Bybit and Hyperliquid, and estimated OKX perpetual liquidation levels | Fills up to 7 days back |
+| Crypto screener | [`/crypto/screener`](/crypto/screener), [`/crypto/screener/metrics`](/crypto/screener-metrics) | OKX USDT spot, perpetual and futures markets, screened on 77 rating, technical, volume, performance and derivatives metrics, with ranges, crossovers and a timeframe per condition | Live |
+| Spot crypto ETF flows | [`/crypto/etf-flows`](/crypto/etf-flows) | Daily, weekly and monthly net flows of US spot Bitcoin, Ethereum and Solana ETFs, by issuer | Up to 365 days per request |
+| DeFi | [`/defi/protocols`](/defi/protocols-tvl), [`/defi/protocols/{slug}`](/defi/protocol-profile), [`/defi/stablecoins`](/defi/stablecoins), [`/defi/yields`](/defi/yields), [`/defi/fees`](/defi/fees-revenue), [`/defi/dex-volumes`](/defi/dex-volumes), [`/defi/dex-tokens`](/defi/dex-tokens) | Protocol TVL and per-chain history, stablecoin supply, pool yields, protocol fees and revenue, DEX volumes and pair liquidity across chains | Snapshots every 5 minutes, DEX pairs every 30 seconds |
+| Prediction markets | [`/prediction-markets`](/prediction-markets/markets), [`/prediction-markets/markets/{id}`](/prediction-markets/market-detail), [`/prediction-markets/orderbook`](/prediction-markets/order-book), [`/prediction-markets/series`](/prediction-markets/series), [`/prediction-markets/arbitrage`](/prediction-markets/arbitrage), [`/prediction-markets/macro-odds`](/prediction-markets/macro-odds) | Polymarket, Kalshi and OKX event contracts, market rules and order books, series, cross-venue arbitrage and market-implied US macro odds | Active contracts every 30 seconds and live books |
+
+Every value names its source: an SEC accession number, or a publisher and series code. Macro values keep the figure as it was first published next to the current, revised one. [Market coverage](/market-coverage) gives the counts and update times of each dataset.
+
+## Connect an AI agent
+
+- To let an agent answer with data, connect the data MCP server, `https://api.darvas.app/mcp` (see [MCP sandbox](/mcp-sandbox)), with your key or OAuth. [MCP server](/mcp-server) has the setup for Claude Code, Codex, Cursor, VS Code, Windsurf and Devin.
+- To let an agent write code against the API, give it [docs `/llms.txt`](https://docs.darvas.app/llms.txt), the [agent skill](https://docs.darvas.app/skill.md), or the docs MCP server, `https://docs.darvas.app/mcp`. For live public market tools and platform discovery metadata, read [`darvas.app/llms.txt`](https://darvas.app/llms.txt).
+- To pick the right endpoint for a question, read the table in [Docs for AI agents](/ai-agents#which-endpoint-answers-which-question).

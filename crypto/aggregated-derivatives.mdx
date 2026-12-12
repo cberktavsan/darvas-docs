@@ -1,0 +1,46 @@
+---
+title: "Aggregated Open Interest, Funding & CVD API"
+sidebarTitle: "Aggregated derivatives"
+description: "Read one coin's open interest summed across OKX, Binance, Bybit and Hyperliquid, OI- and volume-weighted funding, and spot versus perpetual taker CVD."
+keywords: ["aggregated open interest API", "OI weighted funding", "CVD API", "spot vs perp CVD", "crypto derivatives aggregate"]
+openapi: "openapi.yaml GET /crypto/aggregated-derivatives"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint gives one coin's perpetuals across OKX, Binance, Bybit and Hyperliquid in one answer. Open interest is summed in dollars with each venue's and each contract's share. Funding is weighted by open interest, by 24-hour volume and as a simple mean, each on an 8-hour basis.
+
+`taker_flow` sums aggressor buy and sell volume from every recorded trade, split into spot and perpetuals, with a cumulative volume delta for each side and `divergence` saying whether spot and perpetual takers lean the same way.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `okx`, `binance`, `bybit` and `hyperliquid` perpetuals |
+| Taker flow | 15m, 1H, 4H or 1D bars over `lookback_hours`; 24 hours by default |
+| Divergence | `aligned_buying`, `aligned_selling`, `spot_buying_perp_selling`, `spot_selling_perp_buying` or `flat_or_mixed` |
+| MCP tool | `get_crypto_aggregated_derivatives` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/aggregated-derivatives",
+    headers=headers,
+    params={
+        "asset": "ETH",
+        "interval": "1H",
+        "lookback_hours": 48,
+    },
+).json()
+print(answer["open_interest"]["total_usd"], answer["funding"]["oi_weighted"]["annualized_apr_pct"])
+print(answer["taker_flow"]["divergence"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/aggregated-derivatives?asset=ETH&interval=1H&lookback_hours=48"
+```

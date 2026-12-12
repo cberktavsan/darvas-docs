@@ -1,0 +1,47 @@
+---
+title: "SEC Company Tickers Directory API Reference"
+sidebarTitle: "Supported tickers"
+description: "List every active and historical stock ticker mapped to an SEC filer on the Company Profile API so you can validate symbols before profile lookups."
+noindex: true
+keywords: ["SEC ticker list", "stock ticker list API", "ticker to CIK mapping", "company profile coverage", "MCP ticker lookup", "AI agent ticker list"]
+openapi: "openapi.yaml GET /company/facts/tickers"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the ticker symbols that [Company Facts](/companies/profile) answers for: the tickers on SEC's current company list and the earlier ones Darvas has seen on ownership forms, so delisted and renamed companies stay resolvable.
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `resource: "company_facts"` and `tickers`, sorted alphabetically |
+| Tickers | Current and former symbols, uppercase, 1 to 12 letters, digits, dots or dashes |
+| Size | One response, no pagination, up to 100,000 tickers |
+| Parameters | None |
+| MCP tool | `list_company_facts_tickers` on the [data API MCP server](/mcp-server) |
+
+## Usage
+
+Check a ticker here before you call `/company/facts?ticker=`, or load the list once to validate the symbols a user or an AI agent types. To list the companies by CIK instead, use [Company Facts CIKs](/companies/ciks). The same list answers [SEC Filings Tickers](/sec-edgar/filings-tickers).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+tickers = requests.get(
+    "https://api.darvas.app/v1/company/facts/tickers", headers=headers
+).json()["tickers"]
+
+known = set(tickers)
+print(len(tickers), "tickers")
+for symbol in ["AAPL", "BRK-B", "TSLA", "NOTREAL"]:
+    print(symbol, symbol in known)
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/company/facts/tickers"
+```

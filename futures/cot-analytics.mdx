@@ -1,0 +1,45 @@
+---
+title: "COT Index & Positioning Extremes API"
+sidebarTitle: "COT analytics"
+description: "Compute the 52 and 156-week COT Index, net position z-scores, crowding and hedger versus speculator divergence per market, or screen every market."
+keywords: ["COT index API", "commitments of traders analytics", "COT screener", "futures positioning extremes"]
+openapi: "openapi.yaml GET /cot/analytics"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint analyses CFTC Commitments of Traders positioning. With `market_code` or `symbol`, such as ES, GC, CL or BTC, it returns that market's rolling analytics: the 52-week and 156-week COT Index from 0 to 100, percentiles and z-scores of net positions, the share of the largest four and eight traders, and flags for crowded and diverging groups.
+
+Without a market it screens every market for extremes, filtered by asset class, COT Index range, open interest, extremes or divergences only, and ranked by open interest, COT Index, z-score, weekly change or concentration.
+
+| Coverage | Details |
+| --- | --- |
+| Reports | `legacy`, `disaggregated` (commodities) or `tff` (financials and crypto) |
+| Single market | 1 to 156 trailing weeks; 26 by default |
+| Screener | Up to 500 markets, `52w` or `156w` lookback |
+| MCP tool | `get_cot_analytics` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/cot/analytics",
+    headers=headers,
+    params={
+        "symbol": "GC",
+        "weeks": 52,
+    },
+).json()
+print(answer["mode"], answer["market_code"], answer["as_of"])
+print(answer["latest"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/cot/analytics?symbol=GC&weeks=52"
+```

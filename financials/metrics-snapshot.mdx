@@ -1,0 +1,55 @@
+---
+title: "Live Stock Valuation Ratios & TTM Metrics API"
+sidebarTitle: "Metrics snapshot"
+description: "Get the latest TTM P/E, EV/EBITDA, market cap, enterprise value, margins, growth rates and return ratios of a covered US stock in one request."
+keywords: ["financial metrics snapshot API", "live P/E ratio API", "market cap enterprise value API", "TTM financial ratios", "EV/EBITDA API", "SEC fundamentals MCP"]
+openapi: "openapi.yaml GET /financial-metrics/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns all 39 [financial metrics](/financials/metrics) for a US company's newest trailing twelve months (`ttm`) in one `snapshot` object alongside `ticker`, `report_period`, and `currency`. Valuation multiples (`market_cap`, `enterprise_value`, `price_to_earnings_ratio`, `price_to_book_ratio`, `price_to_sales_ratio`, `enterprise_value_to_ebitda_ratio`, `enterprise_value_to_revenue_ratio`, `free_cash_flow_yield`, and `peg_ratio`) are computed live from the stock's latest US share price at [`/prices/snapshot`](/stocks/price-snapshot).
+
+| Coverage | Details |
+| --- | --- |
+| Company lookup | `ticker` (any case; ignored when `cik` is sent) or `cik` (with or without leading zeros) |
+| Period basis | Newest trailing twelve months (`ttm`); averages and year-over-year growth read up to five preceding TTM periods |
+| Valuation pricing | Latest US stock price from [`/prices/snapshot`](/stocks/price-snapshot), split-adjusted onto the filing's share count |
+| Units | Ratios and growth rates are decimal fractions (a 48.8% margin is `0.488`); `days_sales_outstanding` and `operating_cycle` are in days |
+| MCP tool | `get_financial_metrics_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Valuation computation and edge cases
+
+- **Market cap and enterprise value.** Darvas adjusts the latest US share price for any stock splits between the filing date and the quote date so it matches the filing's share basis, then multiplies by `outstanding_shares` (falling back to diluted then basic weighted-average shares) for `market_cap`. `enterprise_value` equals `market_cap + total_debt - cash_and_equivalents`, treating missing debt or cash as zero. `peg_ratio` divides `price_to_earnings_ratio` by diluted EPS growth in percent.
+- **When valuation fields are `null`.** Valuation fields return `null` when Darvas has no US stock price for the ticker, when the filing reports no share count, or when the company's statements are reported in a currency other than `USD`. Any individual ratio whose underlying statement input is missing or zero also returns `null`.
+- **Non-US annual filers.** UK and French ESEF filings (`uk:` and `fr:` prefixes) do not report trailing twelve months and return `400` here; query [`/financial-metrics`](/financials/metrics) with `period=annual` instead.
+- **Related endpoints.** For historical ratio series across annual, quarterly, and TTM periods, see [`/financial-metrics`](/financials/metrics) and [`/financial-metrics/tickers`](/financials/metrics-tickers). For stock prices and split history, see [`/prices/snapshot`](/stocks/price-snapshot) and [`/prices/splits`](/stocks/splits).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+snapshot = requests.get(
+    "https://api.darvas.app/v1/financial-metrics/snapshot",
+    headers=headers,
+    params={"ticker": "AAPL"},
+).json()["snapshot"]
+
+print(
+    snapshot["report_period"],
+    "mkt cap:", snapshot["market_cap"],
+    "P/E:", snapshot["price_to_earnings_ratio"],
+    "EV/EBITDA:", snapshot["enterprise_value_to_ebitda_ratio"],
+    "net margin:", snapshot["net_margin"],
+)
+```
+
+```bash
+# Latest TTM valuation, profitability and leverage ratios for NVIDIA
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financial-metrics/snapshot?ticker=NVDA"
+```

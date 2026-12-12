@@ -1,0 +1,45 @@
+---
+title: "Fed Net Liquidity API: WALCL, TGA, RRP"
+sidebarTitle: "Fed net liquidity"
+description: "Track Fed net liquidity (total assets less the Treasury General Account and reverse repo) daily, with weekly changes, a regime label and SOFR and EFFR spreads."
+keywords: ["Fed net liquidity API", "WALCL TGA RRP", "reverse repo API", "SOFR EFFR API", "liquidity indicator"]
+openapi: "openapi.yaml GET /macro/liquidity"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint tracks US dollar liquidity from the Federal Reserve's and the Treasury's own releases. It combines the Fed's weekly balance sheet (total assets, securities held outright and reserve balances) with the daily Treasury General Account and the daily overnight reverse repo, and derives Fed net liquidity as total assets less the TGA and reverse repo, with its 1-week and 4-week changes and a regime label.
+
+`reference_rates` gives the overnight rates SOFR, EFFR, OBFR, TGCR and BGCR with the spreads that show funding stress. `history` aligns every series by day.
+
+| Coverage | Details |
+| --- | --- |
+| Series | Fed total assets, securities held, reserves, TGA, overnight reverse repo and net liquidity |
+| Rates | SOFR, EFFR, OBFR, TGCR and BGCR |
+| History | 1 to 365 trailing days; 30 by default |
+| MCP tool | `get_macro_liquidity` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/macro/liquidity",
+    headers=headers,
+    params={
+        "days": 90,
+    },
+).json()
+print(answer["snapshot"])
+print(answer["reference_rates"])
+print(len(answer["history"]), "days")
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/liquidity?days=90"
+```

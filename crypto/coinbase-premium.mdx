@@ -1,0 +1,47 @@
+---
+title: "Coinbase Premium Index API"
+sidebarTitle: "Coinbase premium"
+description: "Track the Coinbase premium: Coinbase's USD price of a coin against Binance's USDT price in dollars, bar by bar, with adjusted and raw gaps and a z-score."
+keywords: ["Coinbase premium API", "Coinbase premium index", "US demand bitcoin", "Coinbase Binance spread"]
+openapi: "openapi.yaml GET /crypto/coinbase-premium"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint measures how far Coinbase's USD price of a coin is above or below Binance's USDT price turned into dollars, bar by bar, oldest first. Binance's price becomes dollars at Coinbase's USDT-USD close of the same bar, so a USDT trading below a dollar does not read as a premium; each bar also carries the raw gap without that conversion.
+
+`summary` gives the mean, deviation, range and share of positive bars over the series, and where the newest bar stands as a z-score.
+
+| Coverage | Details |
+| --- | --- |
+| Coins | Any coin with a Coinbase USD and a Binance USDT spot pair, BTC by default |
+| Bars | minute, hour, day, week or month; 168 hourly bars by default, up to 2,000 |
+| Units | `premium_pct` in percent, gaps in US dollars |
+| MCP tool | `get_crypto_coinbase_premium` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/coinbase-premium",
+    headers=headers,
+    params={
+        "asset": "BTC",
+        "interval": "hour",
+        "limit": 168,
+    },
+).json()
+print(answer["latest"]["premium_pct"], answer["summary"]["latest_zscore"])
+for bar in answer["series"][-5:]:
+    print(bar["time"], bar["premium_pct"], bar["adjusted_gap_usd"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/coinbase-premium?asset=BTC&interval=hour&limit=168"
+```

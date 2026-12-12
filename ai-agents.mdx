@@ -1,0 +1,221 @@
+---
+title: "AI Agent Integration: llms.txt & MCP Routing"
+sidebarTitle: "AI agents"
+description: "Give AI agents structured access via llms.txt, Markdown pages, MCP 2026-07-28, sandbox search and execute, and the full task-to-tool directory."
+keywords: ["llms.txt", "llms-full.txt", "skill.md", "AI agent", "docs MCP", "Darvas MCP", "MCP 2026-07-28"]
+---
+
+These docs are written for people and for the AI agents that work for them. An agent can list every page, read any page as Markdown, search the docs over MCP and call the Darvas API's tools directly or through the [MCP sandbox](/mcp-sandbox).
+
+## What the site serves to agents
+
+| Path | What it holds |
+| --- | --- |
+| [`/llms.txt`](https://docs.darvas.app/llms.txt) | The index: every indexed page with a one-line summary, in the order of the navigation, and how to call the API. The lookup lists of tickers, types and series are left out; the [discovery tables](#discovery-and-catalog-tools) below name them. |
+| [`/llms-full.txt`](https://docs.darvas.app/llms-full.txt) | Every indexed page in one Markdown file |
+| Page URL + `.md` | One page as Markdown, with its endpoint's parameters and answer from the OpenAPI spec, such as [`/futures/commitment-of-traders.md`](https://docs.darvas.app/futures/commitment-of-traders.md) |
+| [`openapi.yaml`](https://docs.darvas.app/openapi.yaml) | The OpenAPI 3.1 spec of every endpoint: parameters, schemas and examples |
+| [`/skill.md`](https://docs.darvas.app/skill.md) | What an agent can do with Darvas, in the agent skills format |
+| `/mcp` | An MCP server that searches and reads these docs |
+
+The menu in each page's header copies the page as Markdown, opens it in Claude, ChatGPT, Perplexity or Grok, or connects the docs search to Cursor, VS Code, Windsurf or Devin. API pages also download the spec.
+
+## Three MCP servers
+
+The docs search server, `https://docs.darvas.app/mcp`, answers questions about the docs: which endpoint gives insider sales, what a field means, how pagination works. It needs no key.
+
+The [Darvas API MCP server](/mcp-server), `https://api.darvas.app/mcp` (also at `https://api.darvas.app/v1/mcp`), answers with financial and market data over stateless MCP `2026-07-28` (`server/discover`, `MCP-Protocol-Version`, `DELETE 405`, `OPTIONS 204`) with `2025-11-25`, `2025-06-18` and `2025-03-26` `initialize` fallback. Authenticate with your API key in `X-API-KEY` or `Authorization: Bearer`, or let an MCP client sign in with [OAuth 2.1](/mcp-server#sign-in-with-oauth) and the `data:read` scope. Each message counts against your account's [rate limit](/authentication#rate-limits-concurrency-and-headers) as one request, and a successful non-empty read costs one credit. Choose the listing mode in the URL:
+
+- Default (`https://api.darvas.app/mcp`): returns 3 compact tools (`search`, `execute` and `whoami` in 5,567 bytes; see [MCP sandbox](/mcp-sandbox)), so agents can search the spec and chain up to 64 reads in a QuickJS sandbox.
+- `?mode=progressive` lists 10 tools: 8 flagship reads plus `search_data_tools` and `call_data_tool`.
+- `?mode=full` lists every tool (add `&output_schema=true` for per-tool output schemas).
+
+The [Terminal MCP server](/terminal-mcp), `https://darvas.app/mcp`, reads your own Darvas account for OAuth 2.1 sign-in clients with PKCE, Client ID Metadata Documents and dynamic registration, over MCP `2026-07-28` with `2025-11-25`, `2025-06-18` and `2025-03-26` fallback. By default it lists `search`, `execute` and `whoami`. Pass `?mode=default` to add direct read tools, or `?mode=full` for every MCP operation. See [MCP sandbox](/mcp-sandbox) for workflows and sandbox limits.
+
+An agent that writes code against the API uses the docs server. An agent that answers questions with numbers uses the Darvas API MCP server at `https://api.darvas.app/mcp` for multi-endpoint workflows, and the docs server when it needs field definitions.
+
+## Which endpoint answers which question
+
+Every read and search endpoint is also a tool on the Darvas API MCP server, so the two tables below name every tool. Pass the endpoint's parameters as arguments, or call any tool name through `darvas.request()` in the [MCP sandbox](/mcp-sandbox).
+
+| Question | Endpoint | MCP tool |
+| --- | --- | --- |
+| A company's profile, CIK and tickers | [`GET /company/facts`](/companies/profile) | `get_company_facts` |
+| A company by name, ticker, CIK, CUSIP, ISIN, FIGI or LEI | [`GET /companies/search`](/companies/search) | `search_companies` |
+| Everything Darvas holds about a US stock, in one call | [`GET /company/dossier`](/companies/dossier) | `get_company_dossier` |
+| The tickers and CIKs that have a profile or filings | [`GET /company/facts/tickers`](/companies/tickers), [`/company/facts/ciks`](/companies/ciks), [`/filings/tickers`](/sec-edgar/filings-tickers), [`/filings/ciks`](/sec-edgar/filings-ciks) | `list_company_facts_tickers`, `list_company_facts_ciks`, `list_filings_tickers`, `list_filings_ciks` |
+| A company's filings, newest first | [`GET /filings`](/sec-edgar/filings) | `list_filings` |
+| The SEC form types to filter filings by | [`GET /filings/types`](/sec-edgar/filing-types) | `list_filing_types` |
+| The text of a 10-K, 10-Q or 8-K item, such as Item 1A Risk Factors | [`GET /filings/items`](/sec-edgar/filing-items) | `get_filing_items` |
+| The items of a filing Darvas was still reading, after a `202` | [`GET /filings/items/requests/{request_id}`](/sec-edgar/filing-items-requests) | `get_filing_items_request` |
+| 8-K events, such as officer changes or acquisitions | [`GET /filings/events`](/sec-edgar/8k-events) | `list_filing_events` |
+| Every company's newest filings, by form, 8-K item or sector | [`GET /filings/feed`](/sec-edgar/filings-feed) | `list_filings_feed` |
+| Executive changes, votes, auditor changes, non-reliance and cyber incidents as fields | [`GET /events/8k-structured`](/sec-edgar/8k-structured-events) | `list_structured_eight_k_events` |
+| Rule 10b5-1 plan adoptions and terminations | [`GET /sec/rule-10b5-1`](/sec-edgar/rule-10b5-1-plans) | `list_trading_arrangements` |
+| Private offerings and fund raises on Form D | [`GET /filings/form-d`](/sec-edgar/form-d-offerings) | `list_sec_form_d_offerings` |
+| The crypto public companies hold | [`GET /sec/crypto-treasuries`](/sec-edgar/crypto-treasuries) | `list_crypto_treasuries` |
+| A company's federal government contracts | [`GET /government/contracts`](/companies/government-contracts) | `list_government_contracts` |
+| Filing passages that answer a question | [`POST /search`](/sec-edgar/full-text-search) | `search_documents` |
+| Revenue, earnings and EPS over time | [`GET /financials/income-statements`](/financials/income-statements) | `list_income_statements` |
+| Assets, debt and equity | [`GET /financials/balance-sheets`](/financials/balance-sheets) | `list_balance_sheets` |
+| Operating cash flow, capex and free cash flow | [`GET /financials/cash-flow-statements`](/financials/cash-flow-statements) | `list_cash_flow_statements` |
+| Any XBRL fact a company reports, by concept tag | [`GET /financials/xbrl-facts`](/financials/xbrl-facts) | `list_xbrl_facts` |
+| Debt due in each of the next five years | [`GET /financials/debt-schedule`](/financials/debt-schedule) | `get_debt_schedule` |
+| Margins, returns and other ratios | [`GET /financial-metrics`](/financials/metrics) | `list_financial_metrics` |
+| A company's latest P/E, EV/EBITDA, market cap and other TTM ratios | [`GET /financial-metrics/snapshot`](/financials/metrics-snapshot) | `get_financial_metrics_snapshot` |
+| Valuation and ratios of 2 to 20 peers, with the group medians | [`GET /financials/peer-comparison`](/financials/peer-comparison) | `compare_financial_peers` |
+| Every valuation, return, leverage and growth metric per period | [`GET /financial-metrics/extended`](/financials/extended-metrics) | `list_extended_financial_metrics` |
+| Each metric's formula, unit and inputs | [`GET /financial-metrics/catalog`](/financials/metrics-catalog) | `get_financial_metrics_catalog` |
+| Altman Z, Piotroski F and Beneish M scores | [`GET /financials/scores`](/financials/quality-scores) | `list_financial_scores` |
+| A DCF value per share and the growth the price implies | [`GET /valuation/dcf`](/financials/dcf-valuation) | `get_dcf_valuation` |
+| A stock's P/E or EV/EBITDA on every past day | [`GET /valuation/history`](/financials/valuation-history) | `list_valuation_history` |
+| Companies that pass fundamental filters | [`POST /financials/search/screener`](/financials/stock-screener) | `screen_companies` |
+| A few statement fields for many companies | [`POST /financials/search/line-items`](/financials/line-items) | `search_line_items` |
+| All three statements of the same periods in one call | [`GET /financials`](/financials/all-statements) | `list_financials` |
+| Statements exactly as the filing presents them, with the company's own labels | [`GET /financials/as-reported`](/financials/as-reported-statements), [`/financials/income-statements/as-reported`](/financials/as-reported-income-statements), [`/financials/balance-sheets/as-reported`](/financials/as-reported-balance-sheets), [`/financials/cash-flow-statements/as-reported`](/financials/as-reported-cash-flow-statements) | `list_as_reported_financials`, `list_income_statements_as_reported`, `list_balance_sheets_as_reported`, `list_cash_flow_statements_as_reported` |
+| Revenue by product, region or segment | [`GET /financials/segments`](/financials/segments) | `list_segmented_financials` |
+| One statement's segment values: revenue and operating income, assets, or capital expenditure | [`GET /financials/income-statements/segments`](/financials/segment-income-statements), [`/financials/balance-sheets/segments`](/financials/segment-balance-sheets), [`/financials/cash-flow-statements/segments`](/financials/segment-cash-flow-statements) | `list_income_statement_segments`, `list_balance_sheet_segments`, `list_cash_flow_statement_segments` |
+| A quarter's results as the earnings release reported them | [`GET /earnings`](/earnings/releases) | `list_earnings` |
+| Sector KPIs, guidance and non-GAAP figures | [`GET /kpi/metrics`](/earnings/kpis), [`/kpi/guidance`](/earnings/guidance), [`/kpi/non-gaap`](/earnings/non-gaap) | `list_kpi_metrics`, `list_kpi_guidance`, `list_kpi_non_gaap` |
+| Insider buys and sells | [`GET /insider-trades`](/ownership/insider-trading) | `list_insider_trades` |
+| Insider trades of every company, screened by type, value and role | [`GET /insider-trades/screener`](/ownership/insider-screener) | `screen_insider_trades` |
+| Companies where several insiders bought at once | [`GET /insider-trades/clusters`](/ownership/insider-cluster-buys) | `list_insider_clusters` |
+| Planned insider sales on Form 144 | [`GET /insider-trades/sale-notices`](/ownership/form-144-sale-notices) | `list_sale_notices` |
+| What insiders hold | [`GET /insider-ownership`](/ownership/insider-holdings) | `list_insider_ownership` |
+| Owners of more than 5% and activist stakes | [`GET /beneficial-ownership`](/ownership/beneficial-13d-13g), [`/activist-ownership`](/ownership/activist-13d) | `list_beneficial_owners`, `list_activist_owners` |
+| A manager's 13F portfolio, or the managers that hold a stock | [`GET /institutional-holdings`](/ownership/13f-institutional-holdings) | `list_institutional_holdings` |
+| Who opened, added, cut or sold a position last quarter | [`GET /institutional-ownership/changes`](/ownership/13f-position-changes) | `list_institutional_changes` |
+| The stocks 13F managers bought or sold most | [`GET /institutional-ownership/top-bought`](/ownership/13f-most-bought) | `list_institutional_top_bought` |
+| Everyone who owns a company, in one call | [`GET /ownership/summary`](/ownership/ownership-summary) | `get_ownership_summary` |
+| The CIK of a 13F filer | [`GET /institutional-holdings/investors`](/ownership/13f-investors) | `list_institutional_investors` |
+| What an ETF or fund holds, or the funds that hold a stock | [`GET /index-funds`](/ownership/etf-fund-holdings) | `list_index_fund_holdings` |
+| New IPO filings | [`GET /ipos`](/sec-edgar/ipo-filings) | `list_ipos` |
+| Company and market news | [`GET /news`](/stocks/financial-news) | `list_news` |
+| Daily, weekly or monthly stock prices | [`GET /prices`](/stocks/historical-prices) | `list_prices` |
+| A stock's latest price | [`GET /prices/snapshot`](/stocks/price-snapshot) | `get_price_snapshot` |
+| Every US stock's latest price in one call | [`GET /prices/snapshot/market`](/stocks/market-snapshot) | `get_market_snapshot` |
+| A stock's RSI, MACD, moving averages and 52-week range | [`GET /prices/technicals`](/stocks/technical-indicators) | `get_stock_technicals` |
+| A stock's beta, Sharpe ratio, drawdown and value at risk | [`GET /prices/risk`](/stocks/risk-statistics) | `get_price_risk` |
+| Dividends and splits | [`GET /dividends`](/stocks/dividends), [`GET /dividends/calendar`](/stocks/dividend-calendar), [`GET /splits`](/stocks/splits), [`GET /splits/calendar`](/stocks/stock-split-calendar) | `list_dividends`, `list_dividend_calendar`, `list_splits`, `list_split_calendar` |
+| Shares that failed to settle | [`GET /fails-to-deliver`](/stocks/fails-to-deliver) | `list_fails_to_deliver` |
+| Daily short sale volume and short ratio | [`GET /short-volume`](/stocks/short-volume) | `list_short_volume` |
+| Futures positions by trader group | [`GET /cot`](/futures/commitment-of-traders) | `list_cot` |
+| COT Index, positioning z-scores and extremes | [`GET /cot/analytics`](/futures/cot-analytics) | `get_cot_analytics` |
+| Upcoming and past economic releases, with consensus and surprise | [`GET /macro/economic-calendar`](/macro/economic-calendar), [`/macro/economic-calendar/countries`](/macro/economic-calendar-countries) | `list_economic_calendar`, `list_economic_calendar_countries` |
+| Central bank policy rates | [`GET /macro/interest-rates`](/macro/interest-rates), [`/macro/interest-rates/snapshot`](/macro/interest-rates-snapshot) | `list_interest_rates`, `get_interest_rates_snapshot` |
+| Treasury yields | [`GET /macro/yield-curve`](/macro/treasury-yield-curve), [`/macro/yield-curve/snapshot`](/macro/treasury-yield-curve-snapshot) | `list_yield_curve`, `get_yield_curve_snapshot` |
+| Yield curve spreads, inversions and the Sahm Rule | [`GET /macro/spreads`](/macro/yield-curve-spreads) | `get_macro_spreads` |
+| Fed net liquidity, reverse repo, TGA and SOFR | [`GET /macro/liquidity`](/macro/fed-net-liquidity) | `get_macro_liquidity` |
+| CPI and PCE inflation | [`GET /macro/inflation`](/macro/cpi-pce-inflation), [`/macro/inflation/snapshot`](/macro/inflation-snapshot) | `list_inflation`, `get_inflation_snapshot` |
+| Payrolls, unemployment and jobless claims | [`GET /macro/labor`](/macro/labor-market), [`/macro/labor/snapshot`](/macro/labor-market-snapshot) | `list_labor`, `get_labor_snapshot` |
+| GDP, profits and income | [`GET /macro/gdp`](/macro/gdp-income), [`/macro/gdp/snapshot`](/macro/gdp-snapshot) | `list_gdp`, `get_gdp_snapshot` |
+| GPU rental prices | [`GET /macro/gpu-prices`](/macro/gpu-rental-prices), [`/macro/gpu-prices/snapshot`](/macro/gpu-prices-snapshot) | `list_gpu_prices`, `get_gpu_prices_snapshot` |
+| The tokenized stocks Darvas follows, by venue | [`GET /tokenized-stocks`](/tokenized-stocks/markets) | `list_tokenized_stocks` |
+| Prices of tokenized stocks | [`GET /tokenized-stocks/prices/snapshot`](/tokenized-stocks/snapshot) | `get_tokenized_stock_snapshot` |
+| Price and trade history of a tokenized stock | [`GET /tokenized-stocks/prices`](/tokenized-stocks/prices), [`/tokenized-stocks/trades`](/tokenized-stocks/trades) | `list_tokenized_stock_prices`, `list_tokenized_stock_trades` |
+| Crypto candles and latest price (Darvas aggregated or per exchange) | [`GET /crypto/prices`](/crypto/prices), [`/crypto/prices/snapshot`](/crypto/price-snapshot) | `list_crypto_prices`, `get_crypto_price_snapshot` |
+| Crypto instruments and Darvas aggregated pairs (`ALLUSD` and constituents) | [`GET /crypto/tickers`](/crypto/tickers) | `list_crypto_tickers` |
+| Crypto raw trades and aggregated order flow | [`GET /crypto/trades`](/crypto/trades), [`/crypto/order-flow`](/crypto/order-flow) | `list_crypto_trades`, `list_crypto_order_flow` |
+| Crypto price-level footprint bars, cells and delta clusters | [`GET /crypto/footprint`](/crypto/footprint-charts) | `get_crypto_footprint` |
+| Crypto technical indicators (SMA, EMA, RSI, MACD, Bollinger Bands, ATR) | [`GET /crypto/indicators`](/crypto/technical-indicators) | `get_crypto_indicators` |
+| Every crypto pair's price, 24-hour change and volume | [`GET /crypto/prices/snapshot/market`](/crypto/market-snapshot) | `get_crypto_market_snapshot` |
+| A perpetual's 24-hour volume across exchanges | [`GET /crypto/volume/aggregated`](/crypto/aggregated-volume) | `get_crypto_aggregated_volume` |
+| A brief of one crypto market: price ranges, funding, open interest and macro releases | [`GET /crypto/context`](/crypto/market-context) | `get_crypto_market_context` |
+| Composite crypto spot index candles and prices | [`GET /crypto/index/prices`](/crypto/index-prices), [`/crypto/index/snapshot`](/crypto/index-snapshot) | `list_crypto_index_prices`, `get_crypto_index_snapshot` |
+| Hyperliquid perpetuals with funding and open interest | [`GET /crypto/hyperliquid/markets`](/crypto/hyperliquid-markets) | `list_hyperliquid_markets` |
+| Spot Bitcoin, Ethereum and Solana ETF flows | [`GET /crypto/etf-flows`](/crypto/etf-flows) | `list_crypto_etf_flows` |
+| The Coinbase premium | [`GET /crypto/coinbase-premium`](/crypto/coinbase-premium) | `get_crypto_coinbase_premium` |
+| Crypto fear and greed, and altcoin season | [`GET /crypto/sentiment`](/crypto/sentiment-index) | `get_crypto_sentiment` |
+| A coin's realized volatility, correlation to stocks and seasonality | [`GET /crypto/analytics`](/crypto/volatility-correlation) | `get_crypto_analytics` |
+| A live crypto order book, merged across exchanges | [`GET /crypto/order-book`](/crypto/order-book) | `get_crypto_order_book` |
+| Order book depth, imbalance and slippage per bar | [`GET /crypto/order-book/imbalance-history`](/crypto/order-book-imbalance) | `get_crypto_order_book_imbalance_history` |
+| Whale trades, and the price zones where they traded | [`GET /crypto/large-trades`](/crypto/large-trades), [`/crypto/large-trades/zones`](/crypto/whale-trade-zones) | `list_crypto_large_trades`, `list_crypto_large_trade_zones` |
+| Volume profiles by session or for any time range | [`GET /crypto/volume-profile`](/crypto/volume-profile), [`/crypto/volume-profile/fixed-range`](/crypto/fixed-range-volume-profile) | `get_crypto_volume_profile`, `get_crypto_fixed_range_volume_profile` |
+| TPO market profiles | [`GET /crypto/tpo`](/crypto/tpo-market-profile) | `get_crypto_tpo` |
+| Smart Money Concepts, order blocks, fair value gaps and swings | [`GET /crypto/market-structure`](/crypto/market-structure) | `get_crypto_market_structure` |
+| Funding, open interest, basis and long-short ratios over time | [`GET /crypto/derivatives`](/crypto/derivatives) | `list_crypto_derivatives` |
+| Live funding, open interest and basis of one contract | [`GET /crypto/derivatives/snapshot`](/crypto/derivatives-snapshot) | `get_crypto_derivatives_snapshot` |
+| Contracts whose open interest changed the most | [`POST /crypto/derivatives/oi-scan`](/crypto/open-interest-scanner) | `scan_crypto_oi_change` |
+| Funding rate arbitrage across venues | [`GET /crypto/funding-arbitrage`](/crypto/funding-arbitrage) | `scan_crypto_funding_arbitrage` |
+| A coin's open interest, funding and CVD summed across venues | [`GET /crypto/aggregated-derivatives`](/crypto/aggregated-derivatives) | `get_crypto_aggregated_derivatives` |
+| Perpetual and futures basis and the term structure | [`GET /crypto/basis`](/crypto/basis) | `get_crypto_basis` |
+| An options chain with Greeks, and IV skew and term structure | [`GET /crypto/derivatives/option-chain`](/crypto/options-chain), [`/crypto/derivatives/iv-skew`](/crypto/options-iv-skew) | `list_crypto_options_chain`, `get_crypto_options_iv_skew` |
+| Options max pain, dealer gamma exposure and IV surface | [`GET /crypto/derivatives/options-analytics`](/crypto/options-analytics) | `get_crypto_options_analytics` |
+| The DVOL index, IV rank and realized volatility cone | [`GET /crypto/derivatives/dvol`](/crypto/dvol-index) | `get_crypto_options_dvol` |
+| Liquidation fills, and estimated liquidation levels | [`GET /crypto/liquidations`](/crypto/liquidations), [`/crypto/liquidations/heatmap`](/crypto/liquidation-heatmap) | `list_crypto_liquidations`, `get_crypto_liquidation_heatmap` |
+| Crypto markets that pass technical or derivatives conditions | [`POST /crypto/screener`](/crypto/screener), [`GET /crypto/screener/metrics`](/crypto/screener-metrics) | `screen_crypto_markets`, `list_crypto_screener_metrics` |
+| DeFi protocols ranked by TVL | [`GET /defi/protocols`](/defi/protocols-tvl) | `list_defi_protocols` |
+| Stablecoin supply | [`GET /defi/stablecoins`](/defi/stablecoins) | `list_stablecoin_supply` |
+| DeFi lending, staking and pool yields | [`GET /defi/yields`](/defi/yields) | `list_defi_yields` |
+| DEX pairs, their liquidity, and trending tokens | [`GET /defi/dex-tokens`](/defi/dex-tokens) | `list_dex_tokens` |
+| DeFi protocol fees and revenue | [`GET /defi/fees`](/defi/fees-revenue) | `list_defi_fees` |
+| DEX, aggregator and options volume | [`GET /defi/dex-volumes`](/defi/dex-volumes) | `list_defi_dex_volumes` |
+| One protocol's TVL by chain and its history | [`GET /defi/protocols/{slug}`](/defi/protocol-profile) | `get_defi_protocol` |
+| Prediction market odds on Polymarket, Kalshi and OKX | [`GET /prediction-markets`](/prediction-markets/markets) | `list_prediction_markets` |
+| Prediction market series and categories | [`GET /prediction-markets/series`](/prediction-markets/series) | `list_prediction_market_series` |
+| The same question priced apart on Polymarket and Kalshi | [`GET /prediction-markets/arbitrage`](/prediction-markets/arbitrage) | `scan_prediction_market_arbitrage` |
+| One prediction market's rules, prices and history | [`GET /prediction-markets/markets/{id}`](/prediction-markets/market-detail) | `get_prediction_market` |
+| A prediction market's live order book | [`GET /prediction-markets/orderbook`](/prediction-markets/order-book) | `get_prediction_market_order_book` |
+| Market-implied FOMC, CPI, payrolls and recession odds | [`GET /prediction-markets/macro-odds`](/prediction-markets/macro-odds) | `list_prediction_macro_odds` |
+
+### Discovery and catalog tools
+
+These lists tell an agent which tickers, types and series a dataset takes before it asks for data. Each costs at most 1 credit per call, and 0 when the list is empty. The [catalog resources](/mcp-server#catalog-resources) hold the series tables for 0 credits.
+
+| What it lists | Endpoint | MCP tool |
+| --- | --- | --- |
+| Tickers with earnings releases | [`GET /earnings/tickers`](/earnings/tickers) | `list_earnings_tickers` |
+| Tickers and sectors with operating KPIs | [`GET /kpi/metrics/tickers`](/earnings/kpi-tickers), [`/kpi/metrics/sectors`](/earnings/kpi-sectors) | `list_kpi_tickers`, `list_kpi_sectors` |
+| The items a 10-K, 10-Q or 8-K can have | [`GET /filings/items/types`](/sec-edgar/filing-item-types) | `list_filing_item_types` |
+| The 8-K event types and their items | [`GET /filings/events/types`](/sec-edgar/8k-event-types) | `list_filing_event_types` |
+| Companies with standardized statements | [`GET /financials/income-statements/tickers`](/financials/tickers) | `list_statement_tickers` |
+| Tickers with a financial metrics snapshot | [`GET /financial-metrics/snapshot/tickers`](/financials/metrics-tickers) | `list_financial_metrics_tickers` |
+| The fields the stock screener filters on | [`GET /financials/search/screener/filters`](/financials/screener-filters) | `list_screener_filters` |
+| Tickers held in 13F reports, and fund share class tickers | [`GET /institutional-holdings/tickers`](/ownership/13f-tickers), [`/index-funds/tickers`](/ownership/fund-tickers) | `list_institutional_tickers`, `list_index_fund_tickers` |
+| Stocks with price history, and stocks with a snapshot | [`GET /prices/tickers`](/stocks/tickers), [`/prices/snapshot/tickers`](/stocks/snapshot-tickers) | `list_price_tickers`, `list_price_snapshot_tickers` |
+| Commitments of Traders markets | [`GET /cot/markets`](/futures/cot-markets) | `list_cot_markets` |
+| Central banks with a policy rate | [`GET /macro/interest-rates/banks`](/macro/central-banks) | `list_interest_rates_series` |
+| Inflation, labor, GDP and GPU rental series | [`GET /macro/inflation/series`](/macro/inflation-series), [`/macro/labor/series`](/macro/labor-market-series), [`/macro/gdp/series`](/macro/gdp-series), [`/macro/gpu-prices/series`](/macro/gpu-prices-series) | `list_inflation_series`, `list_labor_series`, `list_gdp_series`, `list_gpu_price_series` |
+
+When an agent does not know a tool's name, `search_data_tools` on the [MCP server](/mcp-server#tool-lists) finds it by keyword or domain. [Market coverage](/market-coverage) gives the history and update time of each dataset.
+
+## How an agent uses the docs
+
+1. Read `/llms.txt` to find the page of what it needs. Endpoint pages are grouped by dataset: financial statements, filings, insider trades, institutional holdings, prices, macro and the rest.
+2. Read that page's `.md`. It names the endpoint, every parameter with its type and limits, and an example answer.
+3. Call `https://api.darvas.app/v1` with the key in `X-API-KEY`. Companies go by `ticker` or `cik`, and dates are `YYYY-MM-DD`.
+4. Follow `next_page_url` until the answer has none. See [Pagination](/pagination).
+5. On `429`, wait the seconds in `Retry-After`. Other errors carry a stable `error` code, listed in [Errors](/authentication#errors).
+
+## Add the docs to your agent
+
+Install the skill, so the agent knows what Darvas offers before it reads a page:
+
+```bash
+npx skills add https://docs.darvas.app
+```
+
+Connect the docs search to Claude Code:
+
+```bash
+claude mcp add --transport http darvas-docs https://docs.darvas.app/mcp
+```
+
+Connect the docs search to Codex in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.darvas-docs]
+url = "https://docs.darvas.app/mcp"
+```
+
+Connect the Darvas API with your key (defaults to `search`, `execute` and `whoami`; see [MCP sandbox](/mcp-sandbox)). [MCP server](/mcp-server) has the same setup for Codex, Cursor, VS Code, Windsurf and Devin.
+
+```bash
+claude mcp add --transport http darvas https://api.darvas.app/mcp --header "X-API-KEY: $DARVAS_API_KEY"
+```
+
+Or give the agent the index and let it read on:
+
+```text
+Read https://docs.darvas.app/llms.txt, then the pages you need, and use the Darvas API with the key in DARVAS_API_KEY.
+```

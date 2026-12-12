@@ -1,0 +1,39 @@
+---
+title: "Stock Splits History & Split Ratio API"
+sidebarTitle: "Stock splits"
+description: "Retrieve historical stock split and reverse split dates and ratios for US equities to normalize historical share counts, prices and EPS series."
+keywords: ["stock split history", "reverse split"]
+openapi: "openapi.yaml GET /splits"
+hideApiMarker: true
+---
+
+## Overview
+
+Each split of a US stock since its first session, oldest first. From `date` on, a holder has `numerator` shares for every `denominator` held: Apple's split of 31 August 2020 is 4 for 1. A reverse split has the smaller numerator, such as 1 for 10.
+
+[Prices](/stocks/historical-prices) are already adjusted for every split, and [dividends](/stocks/dividends) carry both the amount paid and the amount per today's share. A split the company has announced comes with its `announced_date`, `record_date`, `distribution_date` and, when the dates come from an SEC filing, its `filing_url` before its first session: send an `end_date` after today for those ahead, with `status` `announced`. A stock that has never split answers an empty list. Every stock's splits by date are on the [stock split calendar](/stocks/stock-split-calendar).
+
+| Coverage | Details |
+| --- | --- |
+| Stocks | US equities covered by [Historical Stock Prices](/stocks/historical-prices) |
+| Fields | Split `date`, `numerator` and `denominator` (forward splits and reverse splits), `status`, `announced_date`, `record_date`, `distribution_date`, `date_basis` and `filing_url` |
+| Filters | Required `ticker`; optional `start_date` and `end_date` (`YYYY-MM-DD`), oldest first |
+| MCP tool | `list_splits` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+splits = requests.get(
+    "https://api.darvas.app/v1/splits",
+    headers=headers,
+    params={"ticker": "AAPL"},
+).json()["splits"]
+shares = 1.0
+for split in splits:
+    shares *= split["numerator"] / split["denominator"]
+print(shares)  # what one share of the first session became
+```

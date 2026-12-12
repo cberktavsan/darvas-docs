@@ -1,0 +1,79 @@
+---
+title: "Crypto Screener 77 Metric IDs & Operators API"
+sidebarTitle: "Screener metrics"
+description: "List all 77 crypto screener metric IDs, categories, timeframes, universes and filter operators accepted by the Crypto Screener API in one call."
+keywords: ["crypto screener metric list", "screener field catalog", "technical indicator IDs", "technical rating IDs", "screener operators", "AI agent tool discovery", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/screener/metrics"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+This lookup endpoint lists everything [`POST /crypto/screener`](/crypto/screener) accepts: the 77 metric IDs with their category and display hints, and the valid operators, timeframes, universes, market types and combine modes. It takes no parameters, so an agent can call it once and build valid conditions from the answer.
+
+| Coverage | Details |
+| --- | --- |
+| Metrics | 77 IDs in `ratings`, `market`, `performance`, `derivatives`, `momentum`, `trend`, `volatility` and `volume` |
+| Operators | `lt`, `lte`, `gt`, `gte` and `eq`; the ranges `between` and `outside`; the crossovers `crosses_above` and `crosses_below` |
+| Timeframes | `5m`, `15m`, `1H`, `4H` and `1D` |
+| Market types and universes | `spot`, `swap` and `futures`; `all` and `altcoins` |
+| Combine modes | `AND` and `OR` |
+| MCP tool | `list_crypto_screener_metrics` on the [data API MCP server](/mcp-server) |
+
+## Metric fields
+
+Each entry in `metrics` carries:
+
+- `id`: the metric ID to pass as `metric`, `right_metric` or `sort.metric`.
+- `category` and `label`: its group and a readable name, such as `RSI (14)`.
+- `derivatives_only`: `true` for the `derivatives` category, whose values exist only for swaps and futures.
+- `decimals`: a suggested display precision, or `null` for price-scaled values such as moving averages.
+- `compact`: `true` when the value usually displays with magnitude suffixes, such as open interest or volume.
+- `percent`: `true` when the value is a percentage, such as `2.5` for 2.5%, like `atrPct` or `distEma200Pct`.
+- `rating`: `true` for the composite ratings, which run from `-1` (strong sell) to `1` (strong buy).
+
+## Metric IDs by category
+
+| Category | Metric IDs |
+| --- | --- |
+| `ratings` | `technicalRating`, `oscillatorRating`, `trendRating` |
+| `market` | `price`, `change24h`, `volume24h`, `high24h`, `low24h`, `range24h`, `priceChange1` |
+| `performance` | `performance1h`, `performance4h`, `performance7d`, `performance30d` |
+| `derivatives` | `openInterestUsd`, `openInterestChange1h`, `openInterestChange24h`, `openInterestVolumeRatio24h`, `fundingRate`, `accountLongShortRatio`, `topTraderLongShortRatio`, `takerBuyRatio1h` |
+| `momentum` | `rsi7`, `rsi14`, `rsi21`, `macd.macd`, `macd.signal`, `macd.histogram`, `stochRsi.k`, `stochRsi.d`, `mfi14`, `cci20`, `williamsR14` |
+| `trend` | `adx14.adx`, `adx14.plusDI`, `adx14.minusDI`, `ema9`, `ema20`, `ema21`, `ema50`, `ema100`, `ema200`, `sma20`, `sma50`, `sma200`, `wma20`, `distEma20Pct`, `distEma50Pct`, `distEma200Pct`, `distVwapPct`, `supertrend.line`, `supertrend.direction`, `parabolicSar`, `ichimoku.tenkan`, `ichimoku.kijun`, `ichimoku.senkouA`, `ichimoku.senkouB`, `alphaTrend.line`, `tillsonT3.line`, `mavilimW.line` |
+| `volatility` | `atr14`, `atrPct`, `bollinger.upper`, `bollinger.middle`, `bollinger.lower`, `bollinger.width`, `bollinger.percentB`, `donchian.upper`, `donchian.basis`, `donchian.lower` |
+| `volume` | `vwap`, `obv`, `volume`, `relativeVolume`, `effortResult.effortResult`, `effortResult.spreadRatio`, `effortResult.zVol` |
+
+For open interest change ranking without metric conditions, see [`/crypto/derivatives/oi-scan`](/crypto/open-interest-scanner).
+
+## Examples
+
+```python
+import os
+from collections import defaultdict
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+catalog = requests.get(
+    "https://api.darvas.app/v1/crypto/screener/metrics",
+    headers=headers,
+).json()
+
+by_category = defaultdict(list)
+for metric in catalog["metrics"]:
+    by_category[metric["category"]].append(metric["id"])
+
+print("Metrics:", catalog["total_metrics"], "Operators:", catalog["operators"])
+for category, ids in by_category.items():
+    print(category, ids)
+spot_safe = [m["id"] for m in catalog["metrics"] if not m["derivatives_only"]]
+ratings = [m["id"] for m in catalog["metrics"] if m["rating"]]
+print("Usable on spot:", len(spot_safe), "Ratings:", ratings)
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/screener/metrics"
+```

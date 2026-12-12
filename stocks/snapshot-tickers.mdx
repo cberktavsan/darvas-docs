@@ -1,0 +1,25 @@
+---
+title: "Stock Price Snapshot Coverage Tickers API"
+sidebarTitle: "Snapshot tickers"
+description: "List every active US equity ticker supported by the Live Stock Price Snapshot and US Market Snapshot APIs before running batch price requests."
+openapi: "openapi.yaml GET /prices/snapshot/tickers"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+The tickers [`/prices/snapshot`](/stocks/price-snapshot) answers, in order: every stock with bars.
+
+| Coverage | Details |
+| --- | --- |
+| Universe | Sorted tickers of every US stock covered by [`/prices/snapshot`](/stocks/price-snapshot) and [`/prices/snapshot/market`](/stocks/market-snapshot) |
+| Parameters | None; one response lists every covered symbol |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_price_snapshot_tickers` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" https://api.darvas.app/v1/prices/snapshot/tickers
+```

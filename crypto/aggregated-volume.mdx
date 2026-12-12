@@ -1,0 +1,53 @@
+---
+title: "Aggregated Multi-Exchange Crypto Volume API"
+sidebarTitle: "Aggregated volume"
+description: "Sum rolling 24-hour crypto perpetual USD notional and base trading volume across OKX, Binance, Bybit and Hyperliquid with per-venue market shares."
+keywords: ["crypto aggregated volume API", "perpetual volume share API", "cross-exchange crypto volume", "BTC-USDT-SWAP 24h volume", "OKX Binance Bybit Hyperliquid", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/volume/aggregated"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint sums rolling 24-hour traded volume for a crypto perpetual contract across OKX, Binance, Bybit, and Hyperliquid in both US dollars (`notional_volume_usd_24h`) and base asset units (`base_volume_24h`). The `exchanges` array reports each venue's symbol, availability status, dollar and base turnover, and percentage share of total dollar volume.
+
+| Coverage | Details |
+| --- | --- |
+| Venues summed | `okx`, `binance`, `bybit` and `hyperliquid` perpetual swap contracts |
+| Ticker format | Canonical `BASE-QUOTE-SWAP` in any case (default `BTC-USDT-SWAP`); non-swap formats return `400` |
+| Totals | `notional_volume_usd_24h` and `base_volume_24h` sum only exchanges with `status: "ok"` |
+| Freshness | Live exchange tickers cached for 30 seconds per perpetual contract |
+| MCP tool | `get_crypto_aggregated_volume` on the [data API MCP server](/mcp-server) |
+
+## Venue statuses and completeness
+
+Darvas maps the requested `BASE-QUOTE-SWAP` ticker to each venue's native contract symbol (`BTC-USDT-SWAP` on OKX, `BTCUSDT` on Binance and Bybit, and base coin `BTC` on Hyperliquid) and queries all four venues in parallel.
+
+- **Per-exchange status.** Each item in `exchanges` reports `status` as `"ok"`, `"not_found"` (the venue does not list the perpetual), or `"unavailable"` (the venue did not respond in time). Volume and `share_percent` fields are `null` unless `status` is `"ok"`.
+- **Completeness flag.** `complete` is `true` when zero venues returned `"unavailable"`, even if one venue does not list the contract (`"not_found"`). When `complete` is `false`, totals and `share_percent` reflect only the venues that answered.
+- **Error responses.** If no exchange lists the contract, the endpoint returns `404`. If no venue returned `"ok"` and at least one venue was `"unavailable"`, it returns `503`.
+- **Related endpoints.** For live funding and open interest per venue, see [`/crypto/derivatives/snapshot`](/crypto/derivatives-snapshot) and [`/crypto/context`](/crypto/market-context). For market-wide pair rankings by 24-hour volume, see [`/crypto/prices/snapshot/market`](/crypto/market-snapshot).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/volume/aggregated",
+    headers=headers,
+    params={"ticker": "ETH-USDT-SWAP"},
+).json()
+
+print(resp["ticker"], "24h USD:", round(resp["notional_volume_usd_24h"], 2), "complete:", resp["complete"])
+for venue in resp["exchanges"]:
+    print(" ", venue["exchange"], venue["status"], "share %:", venue["share_percent"], "USD:", venue["notional_volume_usd_24h"])
+```
+
+```bash
+# Default BTC-USDT-SWAP 24-hour perpetual volume breakdown across all four exchanges
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/volume/aggregated"
+```

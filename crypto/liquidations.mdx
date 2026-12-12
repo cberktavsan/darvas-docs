@@ -1,0 +1,62 @@
+---
+title: "Crypto Liquidations Feed API (BTC, ETH, Alts)"
+sidebarTitle: "Liquidations feed"
+description: "Query forced crypto perpetual and futures liquidation events filtered by symbol, side, minimum USD size and lookback hours across major venues."
+keywords: ["crypto liquidations API", "forced liquidations data", "market-wide liquidation feed", "short squeeze liquidations", "BTC liquidation API", "crypto liquidation filter", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/liquidations"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns forced long and short liquidation fills for perpetual and futures contracts, sorted newest first. Query one contract with `ticker`, or omit `ticker` to read the market-wide liquidation tape across every contract on the selected `exchange`, with optional `side` and `min_notional_usd` filters.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `exchange` accepts `okx` (default), `binance`, `bybit`, or `hyperliquid` |
+| Scope | Pass `ticker` (such as `BTC-USDT-SWAP`) for one contract, or omit `ticker` for market-wide liquidations (`ticker: null` in response) |
+| Filters | Optional `side` (`long` or `short`) and `min_notional_usd` (non-negative USD notional floor) |
+| Lookback window | `lookback_hours` from `1` to `168` hours (default `24`) |
+| Row limit | `limit` from `1` to `500` events per response (default `100`), newest first |
+| MCP tool | `list_crypto_liquidations` on the [data API MCP server](/mcp-server) |
+
+## Parameters and liquidation fields
+
+Top-level fields echo the active query filters: `ticker` (`null` for market-wide scans), `exchange`, `side` (`null` when unfiltered), and `min_notional_usd` (`null` when unfiltered). Requesting `lookback_hours` above `168` (seven days), `limit` above `500`, or a negative `min_notional_usd` returns `400`.
+
+- **Single contract versus market-wide.** When `ticker` is provided, input is normalized to uppercase and filters to that instrument. When `ticker` is omitted, `liquidations` returns fills across all contracts on `exchange`, and each row's `ticker` names the liquidated instrument.
+- **Liquidated side.** `side` identifies the position that was forcibly closed: `long` means a leveraged long was liquidated, and `short` means a leveraged short was squeezed out.
+- **Size, notional and floor.** `price` is the liquidation execution price, `size_base` is the liquidated quantity in base asset units, and `notional_usd` is the USD value rounded to two decimal places. `min_notional_usd` filters deduplicated fills whose `notional_usd` meets or exceeds the threshold.
+- **Deduplication and provenance.** Events sharing `(ticker, time, side, price)` keep the latest ingested size and notional. `source_quality` records the feed tag, such as `okx_ws`.
+- **Related endpoints.** Pair liquidation clusters with [`/crypto/derivatives`](/crypto/derivatives) and [`/crypto/derivatives/snapshot`](/crypto/derivatives-snapshot) for open interest and funding shifts, [`/crypto/large-trades`](/crypto/large-trades) for whale sweeps, [`/crypto/order-flow`](/crypto/order-flow) and [`/crypto/footprint`](/crypto/footprint-charts) for taker delta, and [`/crypto/tickers`](/crypto/tickers) for contract symbols.
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/liquidations",
+    headers=headers,
+    params={
+        "exchange": "okx",
+        "side": "short",
+        "min_notional_usd": 50000,
+        "lookback_hours": 24,
+        "limit": 100,
+    },
+).json()
+
+total_usd = sum(ev["notional_usd"] for ev in resp["liquidations"])
+print("Exchange:", resp["exchange"], "market-wide short liqs >= $50k:", len(resp["liquidations"]), "total USD:", round(total_usd, 2))
+for ev in resp["liquidations"][:5]:
+    print(" ", ev["time"], ev["ticker"], ev["side"], ev["price"], f'${ev["notional_usd"]}')
+```
+
+```bash
+# Latest 50 ETH perpetual liquidations of at least $25,000 over the last 12 hours
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/liquidations?exchange=okx&ticker=ETH-USDT-SWAP&min_notional_usd=25000&lookback_hours=12&limit=50"
+```

@@ -1,0 +1,71 @@
+---
+title: "Crypto Funding Rate, Open Interest & Basis API"
+sidebarTitle: "Derivatives history"
+description: "Query historical crypto perpetual funding rates, open interest, basis, long-short ratios and taker volume across OKX, Binance, Bybit and Hyperliquid."
+keywords: ["crypto derivatives API", "perpetual funding rate API", "crypto open interest API", "futures basis API", "Hyperliquid funding history", "OKX Binance Bybit derivatives", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/derivatives"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns perpetual and futures positioning time series across OKX, Binance USD-M, Bybit linear, and Hyperliquid perpetuals: funding rate history, open interest, stored contract open interest snapshots (`oi-snapshots`), futures-spot basis (`basis`), global long and short account ratios, top-trader positioning, and taker buy and sell volume. Observations return in `points`, newest first.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `okx` (default), `binance` (USD-M perpetuals), `bybit` (linear perpetuals), and `hyperliquid` (perpetuals) |
+| Metrics | `funding-history` (default), `oi-volume`, `long-short`, `top-trader`, `taker-volume`, `basis`, and `oi-snapshots` |
+| Default ticker | `BTC-USDT-SWAP` on OKX, `perpetual:BTCUSDT` on Binance and Bybit, `BTC-USDC-SWAP` on Hyperliquid |
+| Periods | `5m`, `15m`, `30m`, `1H` (default), `4H`, and `1D` |
+| Window and limit | `lookback_hours` from `1` to `720` (default `72`); `limit` from `1` to `500` (default `100`) |
+| MCP tool | `list_crypto_derivatives` on the [data API MCP server](/mcp-server) |
+
+## Metric support and point fields
+
+Not every venue publishes every positioning series. Requesting an unsupported exchange and metric pair returns `400`. Every observation carries an ISO 8601 UTC `time` field alongside its metric fields.
+
+| `metric` | `okx` fields | `binance` fields | `bybit` fields | `hyperliquid` fields |
+| --- | --- | --- | --- | --- |
+| `funding-history` | `instId`, `fundingRate`, `realizedRate`, `fundingTime` | `ts`, `funding_rate` | `ts`, `funding_rate` | `ts`, `funding_rate`, optional `premium` |
+| `oi-volume` | `ts`, `oi`, `vol` | `ts`, `open_interest`, `open_interest_usd` | `ts`, `open_interest` | Returns `400` |
+| `long-short` | `ts`, `longRatio`, `shortRatio`, `ratio` | `ts`, `long_short_ratio`, `long_share`, `short_share` | `ts`, `long_share`, `short_share` | Returns `400` |
+| `top-trader` | `ts`, `longRatio`, `shortRatio`, `ratio` | `ts`, `long_short_ratio`, `long_share`, `short_share` | Returns `400` | Returns `400` |
+| `taker-volume` | `ts`, `buyVol`, `sellVol` | `ts`, `buy_sell_ratio`, `buy_volume`, `sell_volume` | Returns `400` | Returns `400` |
+| `basis` | `ts`, `futures_price`, `index_price`, `basis`, `basis_bps` | Returns `400` | Returns `400` | Returns `400` |
+| `oi-snapshots` | `ts`, `open_interest_contracts`, `open_interest_base`, `open_interest_usd` | Returns `400` | Returns `400` | Returns `400` |
+
+- **Ticker formats.** Pass OKX contract IDs such as `BTC-USDT-SWAP` or `ETH-USDT-SWAP`. On Binance and Bybit, pass `perpetual:BTCUSDT`, bare `BTCUSDT`, or `BTC-USDT` (answers normalize to `perpetual:<SYMBOL>`, and spot tickers return `400`). On Hyperliquid, pass `BTC-USDC-SWAP`, bare `BTC`, or `kPEPE-USDC-SWAP` (answers normalize to `<COIN>-USDC-SWAP`).
+- **Basis and stored OI snapshots.** On OKX, `metric=basis` returns historical contract versus index spread (`basis = futures_price - index_price`) and `basis_bps` (basis points relative to `index_price`, rounded to four decimal places). `metric=oi-snapshots` reads Darvas's stored per-contract open interest snapshots in contracts, base units, and USD over `lookback_hours`.
+- **Venue history and caps.** OKX positioning series roll up from 5-minute stored observations. Binance futures statistics keep 30 days of history. Bybit `oi-volume` and `funding-history` return at most 200 observations per call even when `limit` is higher. Hyperliquid returns hourly settled `funding-history` points.
+- **Related endpoints.** For a single-call live snapshot of current and predicted funding, settlement countdown, live open interest, mark price, index price, and basis across all four venues, see [`/crypto/derivatives/snapshot`](/crypto/derivatives-snapshot). For the full live Hyperliquid perpetual directory, see [`/crypto/hyperliquid/markets`](/crypto/hyperliquid-markets). For forced liquidations, see [`/crypto/liquidations`](/crypto/liquidations). For taker order flow and candles, see [`/crypto/order-flow`](/crypto/order-flow), [`/crypto/prices`](/crypto/prices), and [`/crypto/tickers`](/crypto/tickers).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/derivatives",
+    headers=headers,
+    params={
+        "exchange": "okx",
+        "ticker": "BTC-USDT-SWAP",
+        "metric": "basis",
+        "period": "1H",
+        "lookback_hours": 48,
+        "limit": 24,
+    },
+).json()
+
+print(resp["exchange"], resp["ticker"], resp["metric"])
+for point in resp["points"][:5]:
+    print(point["time"], "futures:", point["futures_price"], "index:", point["index_price"], "basis bps:", point["basis_bps"])
+```
+
+```bash
+# Hyperliquid hourly BTC perpetual funding history over the last 72 hours
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/derivatives?exchange=hyperliquid&ticker=BTC-USDC-SWAP&metric=funding-history&lookback_hours=72&limit=72"
+```

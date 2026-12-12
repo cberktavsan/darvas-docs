@@ -1,0 +1,54 @@
+---
+title: "Financial & Stock Market News API by Ticker"
+sidebarTitle: "Financial news"
+description: "Retrieve timestamped company 8-K press release headlines and US federal agency market news with source URLs, cursor pagination and up to 100 rows."
+keywords: ["stock news API", "company news", "press releases"]
+openapi: "openapi.yaml GET /news"
+hideApiMarker: true
+---
+
+## Overview
+
+Darvas serves news from primary sources only, never from third-party news aggregators.
+
+- **Company news**, with `ticker` or `cik`: the company's SEC Form 8-K filings, newest first. Each row takes the headline of the press release it furnishes when Darvas has read it (done for every new 8-K), and the names of its items otherwise, such as `8-K: Results of Operations and Financial Condition`. `url` opens the press release or the filing.
+- **Market news**, without `ticker` or `cik`: public-domain press releases of the Federal Reserve Board, the SEC, the Bureau of Economic Analysis, and Bureau of Labor Statistics releases on employment, prices, job openings and employment costs, polled every ten minutes.
+
+| Coverage | Details |
+| --- | --- |
+| Company scope | SEC Form 8-K and 8-K/A filings by `ticker` or `cik`, newest first |
+| Market scope | Federal Reserve, SEC, BEA and BLS official press releases when `ticker` and `cik` are omitted |
+| Page size | `limit` from `1` to `100` rows per page (`5` by default) |
+| Pagination | Cursor pagination via `next_page_url` and `cursor` (`cursor` replaces other query parameters) |
+| Fields | `ticker` (`null` for market news), `title`, `source`, `date`, `url`, `published_at`, and `accession_number` (company news) |
+| MCP tool | `list_news` on the [data API MCP server](/mcp-server) |
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/news"
+
+# Company 8-K headlines with cursor pagination (up to 100 rows per page).
+params = {"ticker": "AAPL", "limit": 25}
+page = requests.get(url, headers=headers, params=params).json()
+for item in page["news"]:
+    print(item["date"], item["title"], item["url"])
+
+next_url = page.get("next_page_url")
+if next_url:
+    older = requests.get(next_url, headers=headers).json()
+    print("Next page count:", len(older["news"]))
+
+# Latest US federal agency releases without a ticker.
+for item in requests.get(url, headers=headers, params={"limit": 20}).json()["news"]:
+    print(item["published_at"], item["source"], item["title"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/news?ticker=AAPL&limit=50"
+```

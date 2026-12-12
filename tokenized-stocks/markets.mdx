@@ -1,0 +1,26 @@
+---
+title: "24/7 Tokenized US Stocks Directory API"
+sidebarTitle: "Supported markets"
+description: "List every 24/7 tokenized US stock instrument across OKX stock perpetual swaps, Bybit xStocks spot tokens and Coinbase stock tokens on Base chain."
+keywords: ["tokenized stocks", "xStocks", "stock tokens"]
+openapi: "openapi.yaml GET /tokenized-stocks"
+hideApiMarker: true
+---
+
+## Overview
+
+Every OKX stock perpetual swap and Bybit xStocks token the exchange lists, read hourly from its public instrument list, and every Coinbase stock token on Base with a price in the last day, by ticker. `stock` names the stock each one tracks.
+
+| Coverage | Details |
+| --- | --- |
+| Venues | OKX stock perpetual swaps, Bybit xStocks spot tokens and Coinbase stock tokens on Base with a price in the last day |
+| Refresh | Exchange instrument lists refresh hourly; sorted by `ticker` |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_tokenized_stocks` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/tokenized-stocks"
+```

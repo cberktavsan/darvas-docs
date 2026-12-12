@@ -1,0 +1,51 @@
+---
+title: "On-Chain DEX Tokens, Liquidity & Volume API"
+sidebarTitle: "DEX tokens"
+description: "Query on-chain DEX token prices, liquidity depth, 24h swap volumes and pair statistics across decentralized exchanges for DeFi screening and routing."
+keywords: ["DEX tokens API", "on-chain DEX liquidity API", "Solana DEX pairs API", "Base token price API", "trending DEX tokens", "AMM pair volume", "MCP DeFi data"]
+openapi: "openapi.yaml GET /defi/dex-tokens"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint serves live decentralized exchange liquidity across Solana, Ethereum, Base, Arbitrum, BSC, and other chains in two modes: pass `query` to search active DEX pairs by ticker, pair name, or token contract address, or omit `query` to list top trending on-chain tokens.
+
+| Coverage | Details |
+| --- | --- |
+| Modes | Pair search when `query` is provided (trimmed to 60 characters); top trending on-chain tokens when `query` is omitted |
+| Chain filter | Optional `chain` slug matched case-insensitively, such as `solana`, `ethereum`, `base`, `arbitrum`, or `bsc` |
+| Row limit | `limit` from `1` to `100` rows (default `30`) |
+| Freshness | Cached for 30 seconds per `(query, chain)` combination |
+| MCP tool | `list_dex_tokens` on the [data API MCP server](/mcp-server) |
+
+## Two response shapes: pair search and trending tokens
+
+The fields inside each `dex_tokens` object depend on whether you send `query`.
+
+- **With `query` (pair search).** Each row represents a live DEX pool and returns `chain`, `dex` (such as `raydium` or `uniswap`), `pair_address`, `base_symbol`, `base_address`, `quote_symbol`, `price_usd`, `liquidity_usd`, `volume_24h_usd`, `price_change_24h_pct`, `fdv_usd`, and `market_cap_usd`. Numeric fields are `null` when unavailable.
+- **Without `query` (trending tokens).** Each row represents a trending on-chain token and returns `chain`, `token_address`, `description`, and `total_amount`. To retrieve pool prices and USD liquidity for a trending token, pass its `token_address` back to this endpoint as `query`.
+- **Related endpoints.** For protocol-level TVL rankings, see [`/defi/protocols`](/defi/protocols-tvl). For AMM pool yields, see [`/defi/yields`](/defi/yields). For centralized and Hyperliquid candles, see [`/crypto/prices`](/crypto/prices). For Coinbase stock tokens on Base, see [`/tokenized-stocks/prices/snapshot`](/tokenized-stocks/snapshot).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/defi/dex-tokens",
+    headers=headers,
+    params={"query": "SOL", "chain": "solana", "limit": 10},
+).json()
+
+for pair in resp["dex_tokens"]:
+    print(pair["dex"], f'{pair["base_symbol"]}/{pair["quote_symbol"]}', "price:", pair["price_usd"], "liq USD:", pair["liquidity_usd"], "24h vol:", pair["volume_24h_usd"])
+```
+
+```bash
+# List top 15 trending on-chain tokens on Base (no query parameter)
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/dex-tokens?chain=base&limit=15"
+```

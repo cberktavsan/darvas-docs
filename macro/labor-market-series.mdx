@@ -1,0 +1,26 @@
+---
+title: "US Labor Market 24 Series IDs Directory API"
+sidebarTitle: "Labor series"
+description: "List all 24 BLS employment, JOLTS turnover and DOL unemployment claims series IDs with units and frequencies supported by the Labor Market API."
+openapi: "openapi.yaml GET /macro/labor/series"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+The ids to pass as `series`, with their frequency (monthly or weekly) and source code.
+
+| Coverage | Details |
+| --- | --- |
+| Series | All 24 BLS and DOL labor series IDs accepted by [Labor Market](/macro/labor-market) |
+| Fields | Series ID, title, units, frequency (`monthly` or `weekly`), first date and source code |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_labor_series` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/labor/series"
+```

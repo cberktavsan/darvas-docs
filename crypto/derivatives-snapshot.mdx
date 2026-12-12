@@ -1,0 +1,68 @@
+---
+title: "Live Crypto Funding Rate & Open Interest API"
+sidebarTitle: "Derivatives snapshot"
+description: "Read real-time perpetual funding rates, next funding countdown, open interest, mark price, spot index and basis across OKX, Binance, Bybit & HL."
+keywords: ["crypto derivatives snapshot API", "live funding rate API", "funding countdown API", "perpetual mark index basis", "live open interest API", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/derivatives/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns a live derivatives snapshot for one perpetual swap or dated futures contract across OKX, Binance USD-M, Bybit linear, and Hyperliquid. A single `snapshot` object carries current and predicted funding rates, funding settlement interval and countdown seconds, live open interest in contracts, base units, and USD, plus mark price, underlying spot or oracle index price, and mark-index basis.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `okx` (default), `binance`, `bybit` and `hyperliquid` |
+| Default ticker | `BTC-USDT-SWAP` on OKX, `perpetual:BTCUSDT` on Binance and Bybit, `BTC-USDC-SWAP` on Hyperliquid |
+| Market types | Perpetual swaps (`swap`) on all four venues, plus dated futures (`futures`) on OKX |
+| Basis math | `basis = mark_price - index_price` (6 decimals); `basis_bps = (basis / index_price) * 10000` (4 decimals) |
+| MCP tool | `get_crypto_derivatives_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Venue field availability and ticker formats
+
+Each exchange publishes slightly different live derivatives fields. Unavailable fields return `null` rather than failing the snapshot when other live fields succeed.
+
+| Exchange | Ticker format | `next_funding_rate` | `funding_interval_hours` | `open_interest_contracts` | `index_price` source |
+| --- | --- | --- | --- | --- | --- |
+| `okx` | `BTC-USDT-SWAP` or futures ID | Published for swaps | Derived from consecutive settlement times | Native contract count | Composite spot index |
+| `binance` | `perpetual:BTCUSDT`, `BTCUSDT` or `BTC-USDT` | `null` | Contract interval (default `8`) | `null` | Binance spot index price |
+| `bybit` | `perpetual:BTCUSDT`, `BTCUSDT` or `BTC-USDT` | `null` | Venue `fundingIntervalHour` | `null` | Bybit spot index price |
+| `hyperliquid` | `BTC-USDC-SWAP`, `BTC`, or `kPEPE-USDC-SWAP` | Predicted funding (30s cache) | `1` (hourly settlement) | `null` | Hyperliquid oracle price |
+
+- **OKX dated futures.** Dated OKX futures contracts (such as quarterly expiry contracts) carry no funding cycle, so `funding_rate`, `next_funding_rate`, `funding_interval_hours`, `next_funding_time`, and `funding_countdown_seconds` are `null`, while open interest, `mark_price`, `index_price`, `basis`, and `basis_bps` remain populated. Spot tickers return `400`.
+- **Countdown and timestamps.** `funding_countdown_seconds` equals non-negative seconds from `observed_at` until `next_funding_time`. Both timestamps also include `_milliseconds` Unix fields.
+- **Related endpoints.** For historical funding, open interest, basis, and long-short positioning time series, see [`/crypto/derivatives`](/crypto/derivatives). For all Hyperliquid perpetuals in one ranked list, see [`/crypto/hyperliquid/markets`](/crypto/hyperliquid-markets). For multi-venue context with price windows and macro events, see [`/crypto/context`](/crypto/market-context).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+for exchange, ticker in [
+    ("okx", "BTC-USDT-SWAP"),
+    ("binance", "perpetual:BTCUSDT"),
+    ("bybit", "perpetual:BTCUSDT"),
+    ("hyperliquid", "BTC-USDC-SWAP"),
+]:
+    snap = requests.get(
+        "https://api.darvas.app/v1/crypto/derivatives/snapshot",
+        headers=headers,
+        params={"exchange": exchange, "ticker": ticker},
+    ).json()["snapshot"]
+    print(
+        snap["exchange"],
+        "funding:", snap["funding_rate"],
+        "next:", snap["next_funding_rate"],
+        "OI USD:", snap["open_interest_usd"],
+        "basis bps:", snap["basis_bps"],
+    )
+```
+
+```bash
+# Live OKX ETH perpetual funding, countdown, open interest and basis snapshot
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/derivatives/snapshot?exchange=okx&ticker=ETH-USDT-SWAP"
+```

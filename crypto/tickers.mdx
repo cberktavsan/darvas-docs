@@ -1,0 +1,65 @@
+---
+title: "Crypto Exchanges & Supported Symbols API"
+sidebarTitle: "Crypto tickers"
+description: "List spot and perpetual crypto tickers across OKX, Binance, Bybit, Hyperliquid, Coinbase, Kraken, Bitstamp, Deribit, Bitfinex and Darvas pairs."
+keywords: ["crypto tickers API", "crypto instruments list", "BTC-ALLUSD", "Darvas aggregated pairs", "inverse crypto pair", "crypto ratio chart API", "crypto spread formula", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/tickers"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+This endpoint lists every crypto instrument Darvas serves across nine primary exchanges plus every Darvas aggregated pair (`exchange=darvas`), sorted by `exchange` and `ticker`. Filter the catalog server-side by `exchange`, `market_type`, `quote`, and `query`, and read optional `base`, `quote`, `tick_size`, `lot_size`, and `capabilities` metadata on each instrument.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated pairs | `exchange=darvas` returns canonical spot (`BASE-QUOTE`), perpetual (`BASE-QUOTE-SWAP`), and multi-dollar (`BASE-ALLUSD`, `BASE-ALLUSD-SWAP`) pairs with `constituents` |
+| Single exchanges | `okx`, `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Filters | Optional `exchange`, `market_type` (`spot`, `swap`, `futures`, `option`), `quote` (such as `USDT`, `USD`, `ALLUSD`), and `query` (case-insensitive substring up to 512 chars) |
+| Formulas | A `query` that is a formula (`USDTBTC`, `BTCUSDT*USDTETH`, `BTCUSDT/NVDAUSDT`, `COINBASE:BTCUSD - BINANCE:BTCUSDT`) lists it first on `exchange=formula`, with its `legs` |
+| Metadata fields | `ticker`, `exchange`, `market_type`, `display_symbol`, plus optional `base`, `quote`, `tick_size`, `lot_size`, `capabilities`, and `constituents` (on `darvas`) |
+| Updated | Binance and Bybit refresh every minute; all other exchange catalogs refresh every four hours |
+| MCP tool | `list_crypto_tickers` on the [data API MCP server](/mcp-server) |
+
+## Filters, metadata and symbol conventions
+
+- **Filtering.** Combine any subset of `exchange`, `market_type`, `quote`, and `query`. `quote` matches the pair's quote currency (`USDT`, `USDC`, `USD`, or `ALLUSD` on `darvas`). `query` runs a case-insensitive substring match against `ticker`, `display_symbol`, `base`, and `quote`.
+- **Instrument metadata.** When published by the exchange catalog, items include `base` and `quote` currency codes, `tick_size` (minimum price increment), `lot_size` (minimum order quantity step on single exchanges; omitted on `darvas`), and `capabilities` (available data feeds such as `candles`, `trades`, and `footprint`; on `darvas`, the sorted union of its constituents' capabilities). Unavailable metadata fields are omitted.
+- **Pair naming.** An `ALLUSD` pair is listed whenever a base asset trades in two or more of USD, USDT, and USDC within the same market type (`spot` or `swap`). On single exchanges, OKX uses `BTC-USDT` and `BTC-USDT-SWAP`, Hyperliquid uses `ETH-USDC-SWAP`, Coinbase uses `BTC-USD`, and Binance and Bybit prefix the market as `spot:BTCUSDT` and `perpetual:BTCUSDT`.
+- **Formula queries.** When `query` is a formula over listed instruments, the answer lists it first, the way the chart's pair search offers it: `exchange` is `formula`, `market_type` is `synthetic`, `ticker` is the canonical formula (such as `1 / [darvas:BTC-USDT-SWAP]`), `display_symbol` is the name Darvas shows (such as `USDTBTC`), and `legs` names each listed instrument it reads. Inverses (`USDTBTC`, `1/BTCUSDT`), ratios (`BTC/NVDA`, `BTCNVDA`, `BTCUSDT*USDTETH`), cross-exchange spreads (`COINBASE:BTCUSD - BINANCE:BTCUSDT`) and arithmetic (`(BTCUSDT + ETHUSDT) / 2`) all resolve. An empty `query` or a plain symbol such as `BTC` or `ETH` never adds a formula, and neither does a request with `quote`. With a single `exchange`, every leg is that exchange's; `exchange=formula` lists only the formula; `market_type` picks the market legs are read in first. Every leg is a crypto instrument: CFD and partner broker symbols never appear in a formula. Pass the canonical `ticker` to [`/crypto/prices`](/crypto/prices), [`/crypto/prices/snapshot`](/crypto/price-snapshot), [`/crypto/indicators`](/crypto/technical-indicators) or [`/crypto/market-structure`](/crypto/market-structure).
+- **Related endpoints.** Use this catalog to discover IDs and capabilities before calling [`/crypto/prices`](/crypto/prices), [`/crypto/prices/snapshot`](/crypto/price-snapshot), [`/crypto/prices/snapshot/market`](/crypto/market-snapshot), [`/crypto/order-flow`](/crypto/order-flow), [`/crypto/footprint`](/crypto/footprint-charts), [`/crypto/indicators`](/crypto/technical-indicators), or [`/crypto/market-structure`](/crypto/market-structure).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/crypto/tickers",
+    headers=headers,
+    params={"exchange": "darvas", "market_type": "swap", "quote": "ALLUSD", "query": "BTC"},
+).json()
+
+for item in resp["tickers"]:
+    print(
+        item["ticker"],
+        "constituents:", item.get("constituents"),
+        "tick:", item.get("tick_size"),
+        "capabilities:", item.get("capabilities"),
+    )
+```
+
+```bash
+# List USDT perpetual swap instruments on OKX matching ETH
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/tickers?exchange=okx&market_type=swap&quote=USDT&query=ETH"
+
+# Resolve the inverse of BTC/USDT and the BTC to NVDA ratio as formula tickers
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/tickers?exchange=formula&query=USDTBTC"
+curl -H "X-API-KEY: $DARVAS_API_KEY" -G \
+  "https://api.darvas.app/v1/crypto/tickers" --data-urlencode "query=BTCUSDT/NVDAUSDT"
+```

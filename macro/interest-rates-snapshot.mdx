@@ -1,0 +1,24 @@
+---
+title: "Latest Global Central Bank Policy Rates API"
+sidebarTitle: "Rates snapshot"
+description: "Get the current policy interest rate and last change date for all 31 major global central banks in a single low-latency JSON snapshot response."
+openapi: "openapi.yaml GET /macro/interest-rates/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+The newest day of each bank's series, in one call. Pass `bank` for one bank.
+
+| Coverage | Details |
+| --- | --- |
+| Banks | Latest policy interest rate for all 31 BIS central banks, or one bank via `bank` (such as `FED` or `ECB`) |
+| Discovery | Valid bank codes live at [Central Banks](/macro/central-banks) |
+| History | Full daily policy rate history lives at [Interest Rates](/macro/interest-rates) |
+| MCP tool | `get_interest_rates_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl "https://api.darvas.app/v1/macro/interest-rates/snapshot" -H "X-API-KEY: $DARVAS_API_KEY"
+```

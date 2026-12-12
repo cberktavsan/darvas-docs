@@ -1,0 +1,92 @@
+---
+title: "All Financial Statements API in One Request"
+sidebarTitle: "All statements"
+description: "Retrieve standardized income statements, balance sheets and cash flow statements together in one call for DCF modeling and fundamental analysis."
+keywords: ["financial statements API"]
+openapi: "openapi.yaml GET /financials"
+hideApiMarker: true
+---
+
+## Overview
+
+Fetch a company's standardized income statement, balance sheet and cash flow statement together in one HTTP round trip. The response groups the three statements under `financials.income_statements`, `financials.balance_sheets` and `financials.cash_flow_statements`, ordered from the newest `report_period` backward.
+
+Using the combined endpoint eliminates synchronization bugs that appear when separate statement requests paginate or update mid-flight during earnings releases. Valuation models, leverage screens and working-capital checks receive matched period boundaries from the same snapshot.
+
+| Coverage | Details |
+| --- | --- |
+| Scope | Standardized US GAAP and IFRS filers submitting XBRL to SEC, plus UK and French annual ESEF and UKSEF reports |
+| Statements returned | Income statement, balance sheet and cash flow statement bundled in one payload |
+| Period modes | `annual`, `quarterly` and `ttm` for SEC filers; `annual` only for UK and French issuers |
+| Page size | 10 matched periods per page; `limit` spans cursor pages up to 400 periods |
+| MCP tool | `list_financials` on the [data API MCP server](/mcp-server) |
+
+## Parameters
+
+Identify the company with `ticker`, `cik` or `isin`, then narrow the horizon by cadence, period end date or SEC acceptance date.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `ticker` | string | Exchange ticker symbol. Pair with `market` when querying London (`UK`) or Paris (`FR`) equities. |
+| `cik` | string | SEC Central Index Key, useful for delisted issuers or tickers that changed after a merger. |
+| `isin` | string | Twelve-character ISIN for European annual reports; replaces `ticker` and `market`. |
+| `market` | string | Optional market selector (`UK` or `FR`) for European annual statements; `exchange=LSE` remains a deprecated alias for `UK`. |
+| `period` | string | Reporting cadence: `annual`, `quarterly` or `ttm`. |
+| `limit` | integer | Maximum periods to return across paginated requests, up to 400. |
+| `report_period`, `report_period_gte`, `report_period_lte`, `report_period_gt`, `report_period_lt` | string | Filter rows by fiscal period end date in `YYYY-MM-DD` format. |
+| `filing_date`, `filing_date_gte`, `filing_date_lte`, `filing_date_gt`, `filing_date_lt` | string | Filter rows by SEC filing acceptance date for point-in-time historical queries. |
+| `cursor` | string | Opaque token from the previous response used to read the next page of matched periods. |
+
+## Normalization and restatement handling
+
+Every line item uses one canonical schema regardless of whether the underlying filing reports under US GAAP or IFRS. Detailed tag-mapping rules live in [how the statements are built](/financials/income-statements#how-the-statements-are-built), and single-statement views remain available at [Balance sheets](/financials/balance-sheets) and [Cash flow statements](/financials/cash-flow-statements).
+
+1. **Canonical sign conventions.** Cash outflows such as `capital_expenditure`, share buybacks and dividend payments carry negative signs so `free_cash_flow` equals operating cash flow plus capital expenditure without ad-hoc sign flips.
+2. **Derived totals and null safety.** Missing fields stay `null` instead of being coerced to zero. Cross-statement identities, including balance sheet equality and cash-flow reconciliation, run before a filing enters the response.
+3. **Restatement resolution.** By default, each `report_period` reflects the newest accepted filing that restated or updated that period. Adding `filing_date_lte` restricts selection to filings publicly available on or before that cutoff date, preventing look-ahead bias in quantitative backtests.
+
+## Fiscal period alignment across the three statements
+
+Index the three arrays by `report_period` rather than assuming positional equality alone, because rare early filings or amended standalone disclosures can omit one statement for a historical period.
+
+- **Quarterly isolation.** When a 10-Q reports six-month or nine-month cumulative cash flows, Darvas subtracts the prior year-to-date filing so the quarterly income and cash flow rows describe the exact same three-month span while the balance sheet captures the ending date.
+- **Fourth-quarter derivation.** Standalone Q4 flow figures equal the audited full-year 10-K minus the first nine months, paired with the fiscal year-end balance sheet.
+- **Trailing twelve months (`ttm`).** Flow metrics sum four consecutive quarters ending on `report_period`, whereas balance sheet lines and share counts come from the final quarter of that rolling window.
+- **Currency integrity.** All three statements report in the issuer's filed `currency`, so foreign private issuers filing 20-F reports in EUR, JPY or GBP keep consistent denominations across ratios without mixing FX rates.
+
+## Practical query patterns
+
+### Build a multi-year DCF input table
+
+Pull annual statements in one call and join the three arrays on `report_period` to compute operating margin, net debt and free cash flow conversion together.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.get(
+    "https://api.darvas.app/v1/financials",
+    headers=headers,
+    params={"ticker": "AAPL", "period": "annual", "limit": 5},
+).json()
+
+balance_by_period = {row["report_period"]: row for row in body["financials"]["balance_sheets"]}
+cash_by_period = {row["report_period"]: row for row in body["financials"]["cash_flow_statements"]}
+
+for income in body["financials"]["income_statements"]:
+    period = income["report_period"]
+    balance = balance_by_period.get(period, {})
+    cash = cash_by_period.get(period, {})
+    net_debt = (balance.get("total_debt") or 0) - (balance.get("cash_and_equivalents") or 0)
+    print(income["fiscal_period"], income["revenue"], cash.get("free_cash_flow"), net_debt)
+```
+
+### Run a point-in-time historical snapshot
+
+Combine `period=ttm` with `filing_date_lte` to reconstruct the exact trailing fundamentals an analyst could observe before a past rebalance date.
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financials?ticker=MSFT&period=ttm&filing_date_lte=2025-12-31&limit=4"
+```

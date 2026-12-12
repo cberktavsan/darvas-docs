@@ -1,0 +1,74 @@
+---
+title: "Crypto Footprint Chart & Bid/Ask Cluster API"
+sidebarTitle: "Footprint charts"
+description: "Access price-level crypto footprint bars with bid/ask volume, imbalances, point of control and delta per tick across OKX, Binance, Bybit and more."
+keywords: ["crypto footprint API", "footprint chart data API", "order flow footprint", "volume cluster API", "aggregated crypto footprint", "BTC-ALLUSD", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/footprint"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns footprint chart data for crypto spot and perpetual swap markets: each bar's taker buy/sell volume, delta path and trade counts in `bars`, plus the price-by-price breakdown in `cells`. By default (`exchange=darvas`), Darvas sums trades across every trade-recorded exchange that lists the pair onto a single shared price grid. The newest bar may still be open.
+
+| Coverage | Details |
+| --- | --- |
+| Aggregated feed | `darvas` (default) sums OKX, Binance, Bybit and Hyperliquid trades for a canonical pair (`BTC-USDT-SWAP`, `BTC-ALLUSD`, `BTC-ALLUSD-SWAP`) on one price grid |
+| Single exchanges | `okx`, `binance`, `bybit` and `hyperliquid` (spot and perpetual swap markets; futures and options return `400`) |
+| Bar sizes | `1m`, `5m`, `15m` (default), `30m`, `1H`, `2H`, `4H`, `1D` and `1W` (weeks start Monday UTC) |
+| Bar limits | Default `30`; up to `120` bars with `cells=all`, up to `500` bars with `cells=none` |
+| Cell cap | Up to 60,000 cells per response; when capped, `limited` is `true` and only the newest whole bars that fit are returned |
+| MCP tool | `get_crypto_footprint` on the [data API MCP server](/mcp-server) |
+
+## Price grid and row size
+
+Each exchange can trade on a different native tick size. For `exchange=darvas`, Darvas aligns every constituent exchange to the coarsest native tick among the active venues (`tick`) so finer-tick venues fold without empty rows.
+
+- **Row sizing.** Pass `row_size` in quote price units (for example `row_size=10` for 10-dollar rows on BTC) and Darvas rounds it to whole ticks. If you omit `row_size`, `row_ticks` (default `1`, up to `1,000,000`) sets ticks per row, rounded up to a multiple of the coarsest stored step. `row_size` overrides `row_ticks` when both are sent.
+- **Reading cells.** Each entry in `cells` gives `time_milliseconds` (matching its bar in `bars`), `price` (the row's low price, spanning `row_size` above it), `buy_volume`, `sell_volume`, `buy_trades` and `sell_trades`. Cells are sorted oldest bar first, then lowest price row first.
+- **Totals-only mode.** Pass `cells=none` when you only need bar totals (`buy_volume`, `sell_volume`, `delta`, `buy_trades`, `sell_trades`, `min_delta`, `max_delta`). That returns `cells: []` and raises the `limit` cap from `120` to `500` bars.
+- **Handling `limited: true`.** If a wide window or fine tick grid hits the 60,000-cell limit, increase `row_size` or `row_ticks`, request fewer bars with `limit`, or switch to `cells=none`.
+
+## Venues, windows and related endpoints
+
+With `exchange=darvas`, pass comma-separated `venues` (such as `venues=binance,okx`) to combine only those exchanges; any non-`darvas` exchange refuses `venues` with `400`. Aggregated answers include `constituents` (every exchange feeding the pair) and `venues` (the filtered subset, or `null` when unfiltered). Both fields are absent for single-exchange requests.
+
+Pass `start_time` and `end_time` as ISO 8601 timestamps (`2026-11-25T14:00:00Z`) or Unix milliseconds. Without `end_time`, the window ends at the current open bar; without `start_time`, it spans `limit` bars before `end_time`. Bars with no trades are omitted, and `as_of` records the UTC time Darvas read the footprint.
+
+For paginated 13-month bar totals without cells, see [`/crypto/order-flow`](/crypto/order-flow). For raw trade ticks, see [`/crypto/trades`](/crypto/trades). For OHLCV candles and instruments, see [`/crypto/prices`](/crypto/prices) and [`/crypto/tickers`](/crypto/tickers).
+
+## Examples
+
+```python
+import os
+from collections import defaultdict
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+fp = requests.get(
+    "https://api.darvas.app/v1/crypto/footprint",
+    headers=headers,
+    params={
+        "ticker": "BTC-USDT-SWAP",
+        "bar": "15m",
+        "row_size": 10,
+        "limit": 8,
+    },
+).json()
+
+by_bar = defaultdict(list)
+for cell in fp["cells"]:
+    by_bar[cell["time_milliseconds"]].append(cell)
+
+print("Constituents:", fp["constituents"], "Row size:", fp["row_size"], "Limited:", fp["limited"])
+for bar in fp["bars"][-3:]:
+    rows = by_bar[bar["time_milliseconds"]]
+    poc = max(rows, key=lambda r: r["buy_volume"] + r["sell_volume"])
+    print(bar["time"], "delta:", bar["delta"], "POC price:", poc["price"], "buy/sell trades:", bar["buy_trades"], bar["sell_trades"])
+```
+
+```bash
+# Bar totals only across Binance and OKX for aggregated BTC spot dollar markets
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/footprint?ticker=BTC-ALLUSD&exchange=darvas&venues=binance,okx&bar=1H&cells=none&limit=24"
+```

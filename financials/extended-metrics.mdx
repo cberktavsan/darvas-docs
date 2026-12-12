@@ -1,0 +1,47 @@
+---
+title: "Extended Financial Metrics API: 150+ Ratios"
+sidebarTitle: "Extended metrics"
+description: "Fetch every valuation, profitability, return, efficiency, liquidity, leverage, cash flow, per-share and growth metric per period, each null with its cause."
+keywords: ["financial ratios API", "valuation multiples API", "fundamental metrics", "ROIC API", "growth CAGR API"]
+openapi: "openapi.yaml GET /financial-metrics/extended"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns every metric of the Darvas metric catalog for one company per period, newest first, ten periods a page. The metrics come grouped by category: `valuation`, `profitability`, `returns`, `efficiency`, `liquidity`, `leverage`, `cash_flow`, `per_share` and `growth`. A metric is a number or `null`, and every `null` names its cause in `null_reasons`, such as `missing_input` or `not_meaningful` for a P/E on a loss.
+
+Each metric's formula, unit and inputs are at [`/financial-metrics/catalog`](/financials/metrics-catalog). The periods, filters and pagination are those of [`/financial-metrics`](/financials/metrics).
+
+| Coverage | Details |
+| --- | --- |
+| Companies | Every SEC filer with standardized statements, and UK and French companies by `market` or `isin` |
+| Periods | `annual`, `quarterly` or `ttm`; ten periods a page with `next_page_url` |
+| Units | Names end in `_usd`, `_pct`, `_ratio` or `_days`; `units` restates them in every answer |
+| Valuation | The last close at most ten days before the period end, on the share count of the row's filing |
+| MCP tool | `list_extended_financial_metrics` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/financial-metrics/extended",
+    headers=headers,
+    params={
+        "ticker": "AAPL",
+        "period": "ttm",
+        "limit": 4,
+    },
+).json()
+for row in answer["financial_metrics"]:
+    print(row["report_period"], row["valuation"]["price_to_earnings_ratio"], row["null_reasons"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financial-metrics/extended?ticker=AAPL&period=ttm&limit=4"
+```

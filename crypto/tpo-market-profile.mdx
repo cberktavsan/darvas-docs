@@ -1,0 +1,72 @@
+---
+title: "Crypto TPO & Market Profile Distribution API"
+sidebarTitle: "TPO market profile"
+description: "Build Time Price Opportunity (TPO) Market Profile distributions with Initial Balance, single prints, poor highs/lows and TPO POC for crypto sessions."
+keywords: ["market profile API", "TPO chart data", "time price opportunity", "initial balance API", "single prints and poor highs", "auction market theory data", "MCP crypto data"]
+openapi: "openapi.yaml GET /crypto/tpo"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns TPO (time price opportunity, or market profile) sessions of a crypto market or a Darvas aggregated pair (`exchange=darvas`, the default), computed by the same engine the Darvas TPO chart draws with. Each price row counts the blocks that traded there and the volume they carried. Each session adds its point of control, value area, volume point of control, initial balance, tails, poor highs and lows, single prints and nodes, and `current` places the last price against the newest session.
+
+| Coverage | Details |
+| --- | --- |
+| Exchanges | `darvas` (default), `okx`, `binance`, `bybit`, `hyperliquid`, `coinbase`, `kraken`, `bitstamp`, `deribit` and `bitfinex` |
+| Default timing | `timeframe` (default `30m`) up to `1H`: daily sessions of 30-minute blocks; up to `1D`: weekly sessions of 4-hour blocks; `1W`: monthly sessions of daily blocks |
+| Overrides | `session_period` (`daily`, `weekly`, `monthly`) and `block_size` (`5m`, `15m`, `30m`, `1H`, `2H`, `4H`, `1D`) |
+| Sessions | `profiles` from `1` to `12` (default `5`), oldest first |
+| Rows and value area | `rows_target` from `20` to `400` (default `60`); `value_area_percent` from `50` to `95` (default `70`) |
+| Time zone | `timezone`: the IANA zone whose midnight starts each session (default `UTC`) |
+| MCP tool | `get_crypto_tpo` on the [data API MCP server](/mcp-server) |
+
+## Session fields
+
+- **Session and range.** `session` is the session's key, such as `D:2026-11-28`, with `start_time`, `end_time`, `open`, `high`, `low` and `close` (the close so far for the open session).
+- **Value.** `poc_price` is the row with the most TPOs, `value_area_high` and `value_area_low` bound the value area, and `volume_poc_price` is the row with the most volume (`null` without volume). `row_size`, `tpo_count` and `blocks` (blocks so far) describe the grid.
+- **Opening range.** `initial_balance` holds the `high` and `low` of the session's first two blocks.
+- **Tails and poor extremes.** `high_tail_rows` and `low_tail_rows` count the single-TPO rows at the session's top and bottom; `poor_high` and `poor_low` are `true` when that end has no tail.
+- **Single prints and nodes.** `single_prints` lists up to five runs of single-TPO rows inside the session, tails excluded, as `low` and `high` prices. `high_volume_nodes` are the three rows after the point of control with the most TPOs, and `low_volume_nodes` the three value area rows with the fewest; both rank by `tpo_count`.
+- **Rows.** `rows` lists the session lowest first with `price`, `tpo_count`, `volume` (base asset), `buy_volume` (volume of up blocks), `sell_volume` (volume of down blocks) and `in_value_area`.
+
+## Current position and candle limits
+
+`current` compares `last_price`, the newest candle's close, with the newest session. `value_area_position` is `above_value_area`, `inside_value_area` or `below_value_area`; `poc_change` is the point of control's move from the session before; `value_area_overlap_percent` is how much of the narrower of the two value areas overlaps the other. The last two are `null` with one session, and `current` is `null` without sessions.
+
+Darvas builds the sessions from candles of `block_size`, at most 5,000 per request, so short blocks with long sessions return fewer sessions than asked: 5-minute blocks fill 5,000 candles in about 17 days. A `timezone` that is not an IANA name, such as `Europe/London`, returns `400`.
+
+For trade-built volume at price, see [`/crypto/volume-profile`](/crypto/volume-profile) and [`/crypto/volume-profile/fixed-range`](/crypto/fixed-range-volume-profile). For the candles themselves, see [`/crypto/prices`](/crypto/prices).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+tpo = requests.get(
+    "https://api.darvas.app/v1/crypto/tpo",
+    headers=headers,
+    params={"ticker": "BTC-USDT-SWAP", "timeframe": "30m", "profiles": 3},
+).json()
+
+current = tpo["current"] or {}
+print("Last price:", tpo["last_price"], "Position:", current.get("value_area_position"), "POC move:", current.get("poc_change"))
+for session in tpo["sessions"]:
+    ib = session["initial_balance"] or {}
+    print(
+        session["session"],
+        "POC:", session["poc_price"],
+        "VA:", session["value_area_low"], session["value_area_high"],
+        "IB:", ib.get("low"), ib.get("high"),
+        "poor high:", session["poor_high"],
+        "single prints:", session["single_prints"],
+    )
+```
+
+```bash
+# Three daily ETH-USDT spot sessions on OKX starting at New York midnight
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/tpo?ticker=ETH-USDT&exchange=okx&session_period=daily&block_size=30m&timezone=America/New_York&profiles=3"
+```

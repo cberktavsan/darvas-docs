@@ -1,0 +1,68 @@
+---
+title: "Stock Peer Comparison & Valuation Comps API"
+sidebarTitle: "Peer comparison"
+description: "Compare 2 to 20 US stocks side by side with 12 peer group medians across valuation multiples, growth, margins and returns, from one request by tickers."
+keywords: ["peer comparison API", "comparable companies analysis", "comps API", "valuation multiples API", "peer group median", "stock comparison API", "MCP financial data", "AI agent valuation"]
+openapi: "openapi.yaml GET /financials/peer-comparison"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lines up the latest price and the newest trailing twelve month (TTM) financial ratios of 2 to 20 US stocks, one entry per ticker, and adds the peer group median of the main valuation, profitability, growth and leverage metrics. Use it for comparable company analysis, relative valuation screens and questions such as "is MSFT expensive against its peers?".
+
+| Coverage | Details |
+| --- | --- |
+| Companies | US stocks with stored financial metrics or a stored price |
+| Tickers | 2 to 20 unique tickers in `tickers`, comma-separated; duplicates are dropped |
+| Per peer | `price`, `day_change_percent` and every field of the [financial metrics snapshot](/financials/metrics-snapshot) |
+| Medians | 12 metrics across peers with `status: "ok"`, nulls ignored |
+| MCP tool | `compare_financial_peers` on the [data API MCP server](/mcp-server) |
+
+## Parameters and response
+
+`tickers` is the only parameter, such as `tickers=AAPL,MSFT,GOOGL`. Fewer than 2 or more than 20 unique tickers return `400`, and the answer is `404` only when none of them has stored metrics or a price.
+
+| Field | Description |
+| --- | --- |
+| `tickers` | The unique tickers, uppercased, in the order sent |
+| `peers` | One entry per ticker in the same order. `status` is `ok` or `not_found`; an `ok` entry adds `price`, `day_change_percent`, `report_period`, `currency`, `market_cap`, `enterprise_value`, the valuation ratios, margins, returns, turnover, liquidity, leverage, growth and per share fields |
+| `medians` | `market_cap`, `enterprise_value`, `price_to_earnings_ratio`, `price_to_book_ratio`, `price_to_sales_ratio`, `enterprise_value_to_ebitda_ratio`, `gross_margin`, `operating_margin`, `net_margin`, `return_on_equity`, `revenue_growth` and `debt_to_equity` |
+
+Margins, returns and growth rates are fractions: `0.318` is 31.8%. A median of an even number of peers is the mean of the two middle values; a metric no peer has is `null`. A peer that sends `not_found` carries only `ticker` and `status`, so check `status` before reading its fields.
+
+## Related endpoints
+
+For one company's full ratio history, see [Financial Ratios](/financials/metrics). To find the peers themselves by ratio thresholds, use the [Stock Screener](/financials/stock-screener). For one company with its insider, 13F and 8-K activity, use the [Company Dossier](/companies/dossier).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/financials/peer-comparison",
+    headers=headers,
+    params={"tickers": "AAPL,MSFT,GOOGL,AMZN,META"},
+).json()
+
+medians = answer["medians"]
+print("Peer median P/E:", medians["price_to_earnings_ratio"], "EV/EBITDA:", medians["enterprise_value_to_ebitda_ratio"])
+
+for peer in answer["peers"]:
+    if peer["status"] != "ok":
+        print(peer["ticker"], "not found")
+        continue
+    pe = peer.get("price_to_earnings_ratio")
+    premium = None
+    if pe is not None and medians["price_to_earnings_ratio"]:
+        premium = round((pe / medians["price_to_earnings_ratio"] - 1) * 100, 1)
+    print(peer["ticker"], peer["price"], "P/E:", pe, "vs median %:", premium, "Net margin:", peer.get("net_margin"))
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/financials/peer-comparison?tickers=NVDA,AMD,INTC,AVGO"
+```

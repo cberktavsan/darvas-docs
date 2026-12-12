@@ -1,0 +1,46 @@
+---
+title: "DVOL Index API: IV Rank & Realized Cone"
+sidebarTitle: "DVOL & IV rank"
+description: "Read Deribit's DVOL 30-day implied volatility index for BTC or ETH with IV rank and percentile, implied against realized volatility and a realized cone."
+keywords: ["DVOL API", "bitcoin implied volatility index", "IV rank API", "volatility risk premium", "realized volatility cone"]
+openapi: "openapi.yaml GET /crypto/derivatives/dvol"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns Deribit's DVOL index, the 30-day implied volatility of BTC or ETH options. `iv_rank` gives the IV rank and percentile over 30, 90 and 365 days; `implied_vs_realized` puts DVOL against 30-day realized volatility as a premium in vol points and a ratio; `realized_vol_cone` gives the coin's realized volatility over 7 to 180 days on every day of the lookback, from OKX spot daily candles.
+
+`history` gives DVOL's daily or hourly bars, with the realized volatility of each day on daily bars.
+
+| Coverage | Details |
+| --- | --- |
+| Coins | `BTC` and `ETH` |
+| Resolution | `1D` (up to 1,000 days) or `1H` (up to 41 days) |
+| Units | Annualized percent; the premium in vol points |
+| MCP tool | `get_crypto_options_dvol` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/derivatives/dvol",
+    headers=headers,
+    params={
+        "underlying": "ETH",
+        "days": 180,
+    },
+).json()
+print(answer["current"]["dvol_annualized_pct"], answer["implied_vs_realized"]["vrp_vol_pts"])
+for rank in answer["iv_rank"]:
+    print(rank["window_days"], rank["iv_rank_pct"], rank["iv_percentile_pct"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/derivatives/dvol?underlying=ETH&days=180"
+```
