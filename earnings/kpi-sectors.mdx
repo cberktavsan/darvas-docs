@@ -1,0 +1,37 @@
+---
+title: "Sector KPI Taxonomy & Industry Groups API"
+sidebarTitle: "KPI sectors"
+description: "List the sectors the Sector Operating KPIs API groups its KPIs under, such as banks, airlines and REITs, to see which sector-specific KPIs Darvas reads."
+noindex: true
+keywords: ["KPI sectors", "sector KPI groups", "operating KPI taxonomy"]
+openapi: "openapi.yaml GET /kpi/metrics/sectors"
+hideApiMarker: true
+---
+
+## Overview
+
+The sorted sector keys under which Darvas groups extracted operating KPIs, such as `airlines`, `banks`, `hotels`, `industrials`, `reits`, `retail`, `software` and `telecom`. See [Operating KPIs](/earnings/kpis) for each sector's metric names and [KPI tickers](/earnings/kpi-tickers) for covered symbols.
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `resource: "kpi_metrics"` and sorted `sectors`, up to 100 values |
+| Parameters | None |
+| MCP tool | `list_kpi_sectors` on the [data API MCP server](/mcp-server) |
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+sectors = requests.get(
+    "https://api.darvas.app/v1/kpi/metrics/sectors", headers=headers
+).json()["sectors"]
+print(sectors)
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/kpi/metrics/sectors"
+```

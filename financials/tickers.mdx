@@ -1,0 +1,24 @@
+---
+title: "Financial Statements Coverage Tickers API"
+sidebarTitle: "Statement tickers"
+description: "List the US, UK or French companies with standardized financial statements by ticker, with each one's CIK or ISIN and whether it still files reports."
+keywords: ["statement tickers", "ESEF tickers", "ISIN", "CIK"]
+noindex: true
+openapi: "openapi.yaml GET /financials/income-statements/tickers"
+hideApiMarker: true
+---
+
+Pass `market`: `US` (the default), `UK` or `FR` (`exchange=LSE` is a deprecated alias of `market=UK`). US companies come with their CIK, while UK and French ones come with the ISIN of their main share. A company is `active` while its newest annual report ended in the last two years.
+
+**MCP tool:** `list_statement_tickers` on the [data API MCP server](/mcp-server).
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/financials/income-statements/tickers"
+
+for company in requests.get(url, headers=headers, params={"market": "UK"}).json()["tickers"][:5]:
+    print(company["ticker"], company["name"], company["identifier"])
+```

@@ -1,0 +1,26 @@
+---
+title: "Latest US GDP & Corporate Profits Snapshot"
+sidebarTitle: "GDP snapshot"
+description: "Fetch the latest quarterly BEA readings for real GDP growth, consumption, investment, net exports, corporate profits and personal income in one call."
+keywords: ["latest US GDP", "BEA GDP snapshot", "corporate profits API", "personal income snapshot"]
+openapi: "openapi.yaml GET /macro/gdp/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+The latest quarter or month of all 12 series in one call. Pass `series` for one.
+
+| Coverage | Details |
+| --- | --- |
+| Series | Latest quarterly or monthly reading for all 12 BEA GDP, GDI, corporate profits and income series, or one via `series` (canonical ID or FRED/BEA alias) |
+| Changes | Includes `change_prior`, `change_year`, `change_1y_pp` (rate series) or `change_year_pct` (dollar-level series), `first_published_value` and series metadata |
+| History | Full history lives at [GDP & Income](/macro/gdp-income) and IDs at [GDP Series](/macro/gdp-series) |
+| MCP tool | `get_gdp_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/gdp/snapshot"
+```

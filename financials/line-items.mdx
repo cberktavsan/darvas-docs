@@ -1,0 +1,28 @@
+---
+title: "Financial Line Items Multi-Ticker Query API"
+sidebarTitle: "Line items search"
+description: "Pull specific standardized income, balance sheet or cash flow line items across multiple tickers and fiscal periods in a single POST request."
+keywords: ["bulk fundamentals", "line items"]
+openapi: "openapi.yaml POST /financials/search/line-items"
+hideApiMarker: true
+---
+
+## Overview
+
+Send up to 64 statement fields (`line_items`, required) and up to 100 tickers (`tickers`, required), and get the newest `limit` periods (`1` to `400`, default `1`) of each company in the order of the requested tickers. Set `period` to `ttm` (default), `annual` or `quarterly`. Any field of the [income statement](/financials/income-statements), [balance sheet](/financials/balance-sheets) or [cash flow statement](/financials/cash-flow-statements) works, and `net_income` resolves to the income statement figure. Unknown tickers return no rows.
+
+**MCP tool:** `search_line_items` on the [data API MCP server](/mcp-server).
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.post(
+    "https://api.darvas.app/v1/financials/search/line-items",
+    headers=headers,
+    json={"line_items": ["revenue", "free_cash_flow", "total_debt"], "tickers": ["AAPL", "MSFT", "NVDA"], "period": "ttm"},
+).json()
+for row in body["search_results"]:
+    print(row["ticker"], row["report_period"], row["revenue"], row["free_cash_flow"])
+```

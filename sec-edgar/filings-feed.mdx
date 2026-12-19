@@ -1,0 +1,46 @@
+---
+title: "Real-Time SEC EDGAR Filings Feed API Reference"
+sidebarTitle: "Filings feed"
+description: "Stream SEC filings of every company, newest first, with every party, filtered by form, 8-K item number and SEC sector, and a link to each filing's items."
+keywords: ["SEC filings feed API", "EDGAR real-time feed", "8-K feed", "latest SEC filings"]
+openapi: "openapi.yaml GET /filings/feed"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists SEC filings of every company, newest first, one row per accession number with every party: filer, issuer, reporting owner and subject company. `forms` (up to 20, repeated or comma-separated) keeps the forms you name (`SC 13D` and `SCHEDULE 13D` find both names of a schedule, and the same for `13G` and `/A`), `items` (up to 20) keeps 8-Ks that report one of the item numbers, and `sector` filters by one of the 11 SEC review offices (case-insensitive).
+
+Without a company or `start_date`, the feed covers the last 30 days. Every `10-K` (including `10-K405`), `10-Q` and `8-K` (and their `/A` amendments) links its extracted sections through `items_url` on [Filing sections](/sec-edgar/filing-items). Other forms set `items_url` to `null`.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Every form filed with SEC EDGAR |
+| Filters | `forms`, `items` (8-K item codes), `sector`, `start_date`, `end_date`, `ticker` or `cik` |
+| Pages | `limit` accepts 1 to 1,000 filings (25 by default), up to 100 filings per page with `next_page_url` |
+| MCP tool | `list_filings_feed` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/filings/feed",
+    headers=headers,
+    params={
+        "forms": "8-K",
+        "items": "5.02",
+        "limit": 25,
+    },
+).json()
+for filing in answer["filings"]:
+    print(filing["accepted_at"], filing["ticker"], filing["form_type"], filing["item_codes"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/feed?forms=8-K&items=5.02&limit=25"
+```

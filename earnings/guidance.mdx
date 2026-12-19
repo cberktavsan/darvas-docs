@@ -1,0 +1,37 @@
+---
+title: "Management Earnings Guidance & Outlook API"
+sidebarTitle: "Management guidance"
+description: "Revenue, EPS, EBITDA, margin, capex and free cash flow guidance from earnings releases, as ranges or point estimates for a quarter or year, with revisions."
+keywords: ["forward guidance", "company guidance", "outlook"]
+openapi: "openapi.yaml GET /kpi/guidance"
+hideApiMarker: true
+---
+
+## Overview
+
+Guidance for revenue, EPS and adjusted EPS, adjusted EBITDA, margins, operating income, capital expenditures and free cash flow, for the period the release names: `Q3 2026` or `FY 2026`. A range gives `low` and `high`, with their midpoint as `value`. A single figure gives `point_estimate`, and `plus or minus 2%` gives the range around it. A revision (`raised ... from $480 million to $495 million to $525 million to $540 million`) gives the new range, the old midpoint as `prior_value` and `change_direction` (`raised`, `lowered`, `maintained`, `initiated` or `withdrawn`).
+
+**MCP tool:** `list_kpi_guidance` on the [data API MCP server](/mcp-server).
+
+Darvas reads guidance by rules from sentences that expect a metric for a period and from tables with low and high ends. A percent guided for an amount is its growth: `revenue_growth`, `eps_growth`. Both `raw_text` and `source_text` hold the sentence or table line, with a highlighted `source_url`. Query by `ticker` or `cik`, with optional `metric_name`, `period` (`quarterly`, `annual` or `all`, defaulting to `all`), `report_period` date filters and `limit` (1 to 50 release periods, 4 by default, up to 10 records per page with `next_page_url`).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.get(
+    "https://api.darvas.app/v1/kpi/guidance",
+    headers=headers,
+    params={"ticker": "NVDA", "limit": 4},
+).json()
+for guide in body["kpi_guidance"]:
+    print(guide["period"], guide["metric_name"], guide.get("low"), guide.get("high"), guide.get("change_direction"))
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/kpi/guidance?ticker=NVDA&limit=4"
+```

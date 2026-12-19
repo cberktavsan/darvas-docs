@@ -1,0 +1,30 @@
+---
+title: "Segment Balance Sheet & Asset Allocation API"
+sidebarTitle: "Segment balance"
+description: "Query total assets, goodwill and long-lived assets by business segment and geographic region, as each 10-K or 10-Q reports them in its SEC XBRL data."
+keywords: ["segment balance sheet", "segment assets", "geographic assets", "XBRL segments"]
+noindex: true
+openapi: "openapi.yaml GET /financials/balance-sheets/segments"
+hideApiMarker: true
+---
+
+## Overview
+
+A segment value is a single-dimension XBRL fact reported on the product or service axis (`product`), the geographical axis (`geography`) or the business segment axis (`segment`) alone, for its own period. Balance sheet segments cover `assets`, `goodwill` and `long_lived_assets`. Each item returns `member` (the XBRL member QName, or null), `label` and `value`. Parent subtotals and child lines can appear on the same axis, so inspect `member` before summing. A line the filing does not break down is null. Required `period` accepts `annual` for 10-K, 20-F and 40-F filings or `quarterly` for 10-Q filings (10 periods per page, `limit` default 10 up to 400), with top-level `methodology`, `has_more`, `next_cursor` and `next_page_url`.
+
+**MCP tool:** `list_balance_sheet_segments` on the [data API MCP server](/mcp-server).
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.get(
+    "https://api.darvas.app/v1/financials/balance-sheets/segments",
+    headers=headers,
+    params={"ticker": "AAPL", "period": "annual", "limit": 4},
+).json()
+for period in body["balance_sheet_segments"]:
+    assets = period["assets"] or {"product": [], "geography": [], "segment": []}
+    print(period["fiscal_period"], [(item["label"], item["value"]) for item in assets["segment"]])
+```

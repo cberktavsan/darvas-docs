@@ -1,0 +1,26 @@
+---
+title: "Live Cloud GPU Hourly Rental Price Snapshot"
+sidebarTitle: "GPU prices snapshot"
+description: "Get current cross-provider hourly cloud GPU rental prices across 19 models including H100, H200, B200, GB200, A100 and MI300X in one snapshot."
+keywords: ["GPU rental snapshot", "H100 hourly price", "B200 rental price", "cloud GPU benchmark"]
+openapi: "openapi.yaml GET /macro/gpu-prices/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+The newest day of every priced GPU model (across 19 tracked models, looking back up to 45 days) in one call, with cross-provider spreads, spot prices and 1, 7 and 30-day changes. Today's value is refreshed every hour. Pass `series` (or `series_id`) for one model, as an ID or a name containing one such as `NVIDIA H100` or `RTX 5090`.
+
+| Coverage | Details |
+| --- | --- |
+| Models | Current cross-provider daily median hourly price across all 19 tracked GPU models with recent offers (`h100`, `h200`, `b200`, `b300`, `gb200`, `gb300`, `gh200`, `a100`, `mi300x`, `l40s`, `l4`, `rtx5090`, `rtx4090`, `rtxpro6000`, `rtx6000ada`, `rtxa6000`, `rtx6000`, `rtx4000ada`, `v100`), or one via `series` |
+| Freshness | Refreshed hourly across multiple public cloud providers, with `provider_count`, `offer_count`, `region_count`, `stability_band`, `spot` and 1, 7 and 30-day changes |
+| History | Daily history lives at [GPU Rental Prices](/macro/gpu-rental-prices) and IDs at [GPU Price Series](/macro/gpu-prices-series) |
+| MCP tool | `get_gpu_prices_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/gpu-prices/snapshot"
+```

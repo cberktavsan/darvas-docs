@@ -1,0 +1,44 @@
+---
+title: "Corporate Bitcoin Treasury Holdings API"
+sidebarTitle: "Crypto treasuries"
+description: "List bitcoin, ether and other crypto held by public companies from 10-K and 10-Q XBRL: fair value, cost basis, unrealized gain and units by filing."
+keywords: ["bitcoin treasury companies API", "corporate crypto holdings", "ASU 2023-08", "public company bitcoin"]
+openapi: "openapi.yaml GET /sec/crypto-treasuries"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the crypto assets public companies hold, from the us-gaap tags of FASB ASU 2023-08 in their 10-K and 10-Q XBRL: fair value, cost basis, unrealized gain and units by the asset each unit names, each value cited to its filing.
+
+Without a company filter, the response returns `treasuries` with each company's latest period ending in the last 550 days, ordered by largest `fair_value_usd` first (up to 500 companies, 50 by default). With `ticker` or `cik`, the response returns top-level company fields and `history` (instead of `treasuries`) with that company's periods since 2015, newest first, capped at 40 periods. Each `holdings` row carries `implied_usd_per_unit` and `quality_flags` (`unit_count_scale_suspect` when a BTC count implies a price outside $1,000 to $1,000,000). Purchases disclosed only in 8-K text or under pre-ASU 2023-08 intangible-asset tags are not included.
+
+| Coverage | Details |
+| --- | --- |
+| Assets | `BTC`, `ETH`, `SOL`, `XRP`, `USDC` and `USDT` (case-insensitive `asset` filter) |
+| Coverage | `10-K` and `10-Q` filers that tag crypto assets at fair value under FASB ASU 2023-08 |
+| Results | Market-wide `treasuries`: 1 to 500 companies (50 by default). Single-company `history`: up to 40 periods |
+| MCP tool | `list_crypto_treasuries` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/sec/crypto-treasuries",
+    headers=headers,
+    params={
+        "asset": "BTC",
+    },
+).json()
+for period in answer["treasuries"]:
+    print(period["ticker"], period["period_end"], period["fair_value_usd"], period["holdings"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/sec/crypto-treasuries?asset=BTC"
+```

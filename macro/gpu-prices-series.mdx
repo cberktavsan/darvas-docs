@@ -1,0 +1,26 @@
+---
+title: "Cloud GPU Benchmark Series IDs Directory API"
+sidebarTitle: "GPU price series"
+description: "List all 19 tracked cloud GPU benchmark series IDs (H100, H200, B200, B300, GB200, A100, MI300X, L40S, RTX 5090 and more) with first priced date."
+openapi: "openapi.yaml GET /macro/gpu-prices/series"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+Every tracked GPU model ID with recorded on-demand offers (plus the five baseline models `h100`, `h200`, `gb200`, `a100` and `mi300x`), up to 19 models in total. A model's `first_date` is `null` until it has a price.
+
+| Coverage | Details |
+| --- | --- |
+| Models | Up to 19 tracked GPU series IDs (`h100`, `h200`, `b200`, `b300`, `gb200`, `gb300`, `gh200`, `a100`, `mi300x`, `l40s`, `l4`, `rtx5090`, `rtx4090`, `rtxpro6000`, `rtx6000ada`, `rtxa6000`, `rtx6000`, `rtx4000ada`, `v100`) accepted by [GPU Rental Prices](/macro/gpu-rental-prices) |
+| Fields | `series_id`, `title`, `units` (`USD per GPU hour`), `frequency` (`daily`) and `first_date` (`null` until priced), plus top-level `resource` and `attribution` |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_gpu_price_series` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/gpu-prices/series"
+```

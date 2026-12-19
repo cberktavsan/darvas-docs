@@ -1,0 +1,46 @@
+---
+title: "Most Bought Stocks by 13F Institutions API"
+sidebarTitle: "13F most bought"
+description: "Rank the stocks 13F institutions bought or sold most in a quarter by net dollar flow, value change, share change, new positions and net buyers."
+keywords: ["most bought stocks 13F", "institutional accumulation", "hedge fund buying", "13F top stocks"]
+openapi: "openapi.yaml GET /institutional-ownership/top-bought"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint ranks common stocks by net institutional accumulation, or by distribution with `direction=sold`, across matched 13F filers with disclosed in-force reports in both `report_period` and `prior_report_period`. Prior-quarter shares are split-adjusted, and each ranked stock includes current and prior holder counts, buyer and seller counts, action breakdowns, `net_flow_value_usd` (net share change valued at the security's median implied price across filers), `net_value_change_usd`, and `institutional_ownership_pct` (null for depositary receipts, funds, and multi-class issuers).
+
+To filter out reporting errors and corporate reorganizations, filer lines whose implied price deviates by more than 2x from the security's median are dropped, and securities with over 75% holder turnover or net share changes above 25% of shares outstanding are excluded. Without `report_period`, the endpoint selects the latest quarter with at least 95% of the prior quarter's filer count. Rank by `net_flow_value_usd` (default), `net_value_change_usd`, `net_shares_change`, `new_positions_count` (ranks by `sold_out_positions_count` when `direction=sold`), or `net_buyers_count`.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Common equity share lines (excluding Put/Call options and debt) across matched 13F filers |
+| Direction | `bought` (default) or `sold` |
+| Thresholds | `min_holders` from 1 to 5,000 (default 1) |
+| Results | `limit` from 1 to 100 stocks (default 25) |
+| MCP tool | `list_institutional_top_bought` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/institutional-ownership/top-bought",
+    headers=headers,
+    params={
+        "direction": "bought",
+        "min_holders": 50,
+    },
+).json()
+for stock in answer["stocks"]:
+    print(stock["rank"], stock["ticker"], stock["net_buyers_count"], stock["new_positions_count"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/institutional-ownership/top-bought?direction=bought&min_holders=50"
+```

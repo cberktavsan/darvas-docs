@@ -1,0 +1,35 @@
+---
+title: "Earnings Release Coverage Tickers API"
+sidebarTitle: "Earnings tickers"
+description: "List the tickers of every company with a 10-Q, 10-K or earnings release filed in the last two years, the companies the Earnings Releases API answers for."
+noindex: true
+keywords: ["earnings tickers", "earnings coverage", "EPS tickers"]
+openapi: "openapi.yaml GET /earnings/tickers"
+hideApiMarker: true
+---
+
+## Overview
+
+Every company with a quarterly statement or earnings release filed in the last two years (730 days), returned by its current ticker in alphabetical order. Use this list to validate symbols before calling [Earnings releases](/earnings/releases).
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `resource: "earnings"` and sorted `tickers`, up to 50,000 symbols |
+| Parameters | None |
+| MCP tool | `list_earnings_tickers` on the [data API MCP server](/mcp-server) |
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+tickers = requests.get("https://api.darvas.app/v1/earnings/tickers", headers=headers).json()["tickers"]
+print(len(tickers), tickers[:10])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/earnings/tickers"
+```

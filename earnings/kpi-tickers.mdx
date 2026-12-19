@@ -1,0 +1,37 @@
+---
+title: "Company Operating KPI Coverage Tickers API"
+sidebarTitle: "KPI tickers"
+description: "List the tickers of every company with at least one operating KPI read from its earnings releases, the companies the Sector Operating KPIs API answers for."
+noindex: true
+keywords: ["KPI tickers", "operating KPI coverage", "earnings KPI list"]
+openapi: "openapi.yaml GET /kpi/metrics/tickers"
+hideApiMarker: true
+---
+
+## Overview
+
+Every company with at least one operating KPI extracted from an 8-K earnings release, returned by its current ticker in alphabetical order. Use this list with [Operating KPIs](/earnings/kpis) and [KPI sectors](/earnings/kpi-sectors).
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `resource: "kpi_metrics"` and sorted `tickers`, up to 50,000 symbols |
+| Parameters | None |
+| MCP tool | `list_kpi_tickers` on the [data API MCP server](/mcp-server) |
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+tickers = requests.get(
+    "https://api.darvas.app/v1/kpi/metrics/tickers", headers=headers
+).json()["tickers"]
+print(len(tickers), tickers[:10])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/kpi/metrics/tickers"
+```

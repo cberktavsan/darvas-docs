@@ -1,0 +1,46 @@
+---
+title: "DeFi Protocol Fees, Revenue & Valuation API"
+sidebarTitle: "Fees & revenue"
+description: "Rank DeFi protocols by fees users paid, revenue kept and revenue paid to token holders over 24 hours to a year, with annualized revenue and price-to-sales."
+keywords: ["DeFi fees API", "protocol revenue API", "price to fees ratio", "DeFi fundamentals"]
+openapi: "openapi.yaml GET /defi/fees"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint ranks DeFi protocols by the fees users paid, the revenue the protocol kept and the revenue paid to token holders, over 24 hours, 7 and 30 days, a year and all time. Each protocol also carries `protocol_type`, annualized fees and revenue (trailing 30 days multiplied by 365 / 30), its TVL, `tvl_to_annualized_fees`, and its price-to-fees and price-to-sales multiples alongside top-level `totals` and `total_matched`.
+
+Filter by `chain` (ranking fees earned on that chain), `category`, or `query` (name or slug search). Sort descending by `fees_24h_usd` (default), `fees_7d_usd`, `fees_30d_usd`, `fees_1y_usd`, `revenue_24h_usd`, `revenue_30d_usd`, `revenue_1y_usd`, `holders_revenue_30d_usd`, or `annualized_fees_usd`, or sort ascending by `mcap_to_annualized_revenue` to see the cheapest multiples first.
+
+| Coverage | Details |
+| --- | --- |
+| Protocols | Every protocol with reported fees, across chains |
+| Filters & sort | Optional `chain`, `category`, `query`, and 10 `sort` metrics (`fees_24h_usd` default, `mcap_to_annualized_revenue` ascending) |
+| Windows | 24 hours, 7 days, 30 days, 1 year and all time |
+| Results | `limit` from `1` to `500` protocols (`50` by default) |
+| MCP tool | `list_defi_fees` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/defi/fees",
+    headers=headers,
+    params={
+        "sort": "revenue_30d_usd",
+        "limit": 25,
+    },
+).json()
+for protocol in answer["protocols"]:
+    print(protocol["name"], protocol["fees_24h_usd"], protocol["revenue_30d_usd"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/fees?sort=revenue_30d_usd&limit=25"
+```

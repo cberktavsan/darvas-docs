@@ -1,0 +1,45 @@
+---
+title: "Company Ownership Summary API: 13F, 13D, Insiders"
+sidebarTitle: "Ownership summary"
+description: "Read one company's ownership in a call: 13F institutions and their changes, 13D and 13G stakes, insider buying and sentiment, and ETF and fund holders."
+keywords: ["ownership summary API", "institutional ownership", "activist stakes", "insider sentiment", "fund holders"]
+openapi: "openapi.yaml GET /ownership/summary"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint answers who owns a company in one call by `ticker` or `cik`. It combines four SEC datasets against XBRL shares outstanding reported within the last 18 months: Form 13F institutions and quarter-over-quarter changes for the latest complete quarter (at least 95% filer coverage), active Schedule 13D activist and Schedule 13G passive stakes above 5%, Form 4 and Form 5 open-market buys (`P`) and sales (`S`) over `insider_window_days` with a sentiment score, and active Form N-PORT ETF and mutual fund holders within the last 460 days (unit investment trusts such as SPY and DIA do not file Form N-PORT).
+
+Each section cites the source filings and caps its holder or trade list at 10 rows. `institutional_ownership_pct` and `fund_ownership_pct` are `null` for companies listing more than one common share class because XBRL `outstanding_shares` spans every class.
+
+| Coverage | Details |
+| --- | --- |
+| Companies | Every SEC filer, by required `ticker` or `cik` |
+| Sections | `institutional_13f`, `beneficial_13d_13g`, `insider_activity`, `etf_and_fund_holders` |
+| Insider window | `insider_window_days` from 7 to 365 (default 90) |
+| MCP tool | `get_ownership_summary` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/ownership/summary",
+    headers=headers,
+    params={
+        "ticker": "TSLA",
+    },
+).json()
+print(answer["company_name"], answer["as_of"])
+print(answer["institutional_13f"])
+print(answer["insider_activity"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/ownership/summary?ticker=TSLA"
+```

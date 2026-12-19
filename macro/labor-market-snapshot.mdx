@@ -1,0 +1,26 @@
+---
+title: "Latest US Jobs, Payrolls & Claims Snapshot"
+sidebarTitle: "Labor snapshot"
+description: "Get the latest official readings across all 24 US labor market series including payrolls, unemployment, U-6, JOLTS and weekly jobless claims."
+keywords: ["latest US jobs", "payrolls snapshot", "unemployment rate API", "JOLTS snapshot"]
+openapi: "openapi.yaml GET /macro/labor/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+The latest payrolls, household survey, JOLTS and claims figures in one call, with their changes. Pass `series` for one.
+
+| Coverage | Details |
+| --- | --- |
+| Series | Latest reading across all 24 US payrolls, unemployment, JOLTS and weekly claims series, or one via `series` (canonical ID or FRED/BLS/DOL alias) |
+| Changes | Includes `change_prior`, `change_year`, `change_1y_pp` (rate series) or `change_year_pct` (level series), `first_published_value` and series metadata |
+| History | Full history lives at [Labor Market](/macro/labor-market) and IDs at [Labor Series](/macro/labor-market-series) |
+| MCP tool | `get_labor_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/macro/labor/snapshot"
+```

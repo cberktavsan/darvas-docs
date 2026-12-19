@@ -1,0 +1,42 @@
+---
+title: "US CPI & PCE Inflation Historical Data API"
+sidebarTitle: "CPI & PCE inflation"
+description: "Query 14 official BLS CPI and BEA PCE inflation series including headline, core, shelter, energy and services inflation with exact release dates."
+keywords: ["CPI", "PCE", "inflation data"]
+openapi: "openapi.yaml GET /macro/inflation"
+hideApiMarker: true
+---
+
+## Overview
+
+One row per month of a series, with the index level, period changes and series metadata (`title`, `units`, `frequency`, `seasonal_adjustment` and `source`). Pass `series` (or `series_id`) using a canonical ID from [Inflation Series](/macro/inflation-series) or a standard FRED, BLS or BEA alias such as `CPIAUCSL`, `CPILFESL`, `PCEPI` or `PCEPILFE`. When an alias resolves, top-level `resolved_from` echoes what was sent.
+
+| Series | Source |
+| --- | --- |
+| `cpi_all_sa`, `cpi_all_nsa`, `cpi_core_sa`, `cpi_core_nsa` | BLS, CPI-U all items and less food and energy |
+| `cpi_food_sa`, `cpi_energy_sa`, `cpi_shelter_sa`, `cpi_services_less_energy_sa`, `cpi_core_goods_sa` | BLS, CPI-U components |
+| `cpi_apparel_sa`, `cpi_transportation_sa`, `cpi_medical_care_sa` | BLS, CPI-U major groups |
+| `pce_all_sa`, `pce_core_sa` | BEA, PCE price index and PCE less food and energy |
+
+`change_1m_pct` (rounded to 3 decimals) and `change_12m_pct` (rounded to 2 decimals) are percent changes from the prior month and the same month a year earlier. `first_published_value` is the first level Darvas recorded. See [Market Coverage](/market-coverage) for what that means for periods before 25 November 2026.
+
+| Coverage | Details |
+| --- | --- |
+| Series | 14 official US inflation series (12 BLS CPI-U since 1947, 2 BEA PCE since 1959) |
+| Order & paging | Newest first (`desc`, default `limit` `100`) without `start_date`, oldest first (`asc`, default `limit` `1,000`) with `start_date`. Override with `order`, `limit` (`1` to `1,000`), and follow `next_page_url` |
+| Discovery | Series IDs and source codes live at [Inflation Series](/macro/inflation-series) |
+| MCP tool | `list_inflation` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1/macro"
+
+core = requests.get(f"{base}/inflation", headers=headers, params={"series": "cpi_core_sa", "start_date": "2025-01-01"}).json()
+for month in core["inflation"]:
+    print(month["date"], month["change_12m_pct"])
+```

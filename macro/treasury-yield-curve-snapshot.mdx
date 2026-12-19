@@ -1,0 +1,26 @@
+---
+title: "Latest US Treasury Yield Curve Snapshot API"
+sidebarTitle: "Yield curve snapshot"
+description: "Fetch the latest US Treasury constant-maturity yields across all 14 tenors from 1 month to 30 years in a single structured snapshot response."
+keywords: ["latest Treasury yields", "yield curve snapshot", "2s10s spread", "3m10y spread"]
+openapi: "openapi.yaml GET /macro/yield-curve/snapshot"
+hideApiMarker: true
+---
+
+## Overview
+
+The newest curve in `yield_curve` as one object with a field per tenor, paired with top-level `units` (`Percent`) and `spreads` (`spread_2s10s_bps`, `spread_3m10y_bps`, `is_2s10s_inverted` and `is_3m10y_inverted`).
+
+| Coverage | Details |
+| --- | --- |
+| Tenors | All 14 official US Treasury constant-maturity tenors from `1_month` to `30_year`, in percent |
+| Spreads | Derived `spread_2s10s_bps`, `spread_3m10y_bps`, `is_2s10s_inverted` and `is_3m10y_inverted` |
+| Freshness | Checked every 10 minutes. Returns the most recent US Treasury business day |
+| History | Daily curve history since 1990 lives at [Treasury Yield Curve](/macro/treasury-yield-curve) |
+| MCP tool | `get_yield_curve_snapshot` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl "https://api.darvas.app/v1/macro/yield-curve/snapshot" -H "X-API-KEY: $DARVAS_API_KEY"
+```

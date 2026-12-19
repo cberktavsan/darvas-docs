@@ -1,0 +1,27 @@
+---
+title: "CFTC COT Futures Markets & Codes Directory"
+sidebarTitle: "COT markets"
+description: "List all 960+ futures markets in the CFTC Commitment of Traders API with CFTC market codes, Legacy/Disaggregated/TFF report types and date spans."
+openapi: "openapi.yaml GET /cot/markets"
+hideApiMarker: true
+noindex: true
+---
+
+## Overview
+
+Active CFTC futures markets (reported within the last 90 days by default) or all historical markets when `active_only=false`. Each entry gives the `market_code` for [Commitment of Traders](/futures/commitment-of-traders) and [COT Analytics](/futures/cot-analytics), official `market` name, `exchange`, `commodity`, `asset_class`, supported `reports`, `first_date` and `last_date`. `search` matches market names, commodities, exchanges, CFTC codes and futures aliases such as `bitcoin`, `ES` or `GC`.
+
+| Coverage | Details |
+| --- | --- |
+| Markets | Active contracts by default (`active_only=true`, last 90 days), or all 960+ historical CFTC futures markets with `active_only=false` |
+| Filters | Optional `search`, `active_only` (`true` or `false`), `report` (`legacy`, `disaggregated` or `tff`), `asset_class` (`crypto`, `currencies`, `equity_indices`, `rates`, `energy`, `metals`, `grains`, `softs`, `livestock`, `other`) and `limit` (`1` to `2,000`, default `500`, capped at `1,000` on plan keys) |
+| Response | `active_only`, `count`, `total_markets` and `markets` sorted by latest name |
+| Credits | One credit per call that returns data, however many rows it lists |
+| MCP tool | `list_cot_markets` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/cot/markets?search=bitcoin"
+```

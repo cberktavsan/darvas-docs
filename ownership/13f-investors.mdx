@@ -1,0 +1,20 @@
+---
+title: "SEC 13F Institutional Investor Name Lookup API"
+sidebarTitle: "13F investors"
+description: "Find a 13F filer's CIK by the start of its name, such as berkshire, with up to 100 managers per answer, and pass it as filer_cik to the 13F holdings API."
+noindex: true
+keywords: ["13F filer", "CIK lookup"]
+openapi: "openapi.yaml GET /institutional-holdings/investors"
+hideApiMarker: true
+---
+
+## Overview
+
+Returns up to 100 managers whose latest reported name starts with `name` (optional, case-insensitive, up to 100 characters), or the first 100 filers alphabetically when `name` is omitted. Each entry in `investors` carries a 10-digit zero-padded `cik` that you can pass as `filer_cik` to [Institutional Holdings](/ownership/13f-institutional-holdings).
+
+**MCP tool:** `list_institutional_investors` on the [data API MCP server](/mcp-server).
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/institutional-holdings/investors?name=berkshire"
+```

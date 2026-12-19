@@ -1,0 +1,73 @@
+---
+title: "Cross-Venue Prediction Market Arbitrage API"
+sidebarTitle: "Arbitrage scanner"
+description: "Detect live YES/NO pricing discrepancies and cross-venue arbitrage spreads on matched binary contracts between Polymarket and Kalshi via API."
+keywords:
+  [
+    "prediction market arbitrage API",
+    "Polymarket Kalshi arbitrage",
+    "cross-venue event spreads",
+    "binary contract arbitrage",
+    "prediction market scanner",
+    "YES NO spread API",
+    "prediction markets MCP",
+  ]
+openapi: "openapi.yaml GET /prediction-markets/arbitrage"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint matches active binary contracts across Polymarket and Kalshi using structured proposition matching, prices complementary YES and NO legs at executable asks net of both venues' taker fees, and returns ranked pairs in `arbitrage_opportunities` alongside top-level `scan` summary counts (and an optional `message` when no pair meets the filters).
+
+| Coverage            | Details                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Venues compared     | Live active contracts from `polymarket` and `kalshi` (2-minute fresh cache)                                                                      |
+| Matching thresholds | `min_similarity` (`0` to `1`, default `0.6`) and `min_confidence` (`0` to `1`, default `0.5`)                                                    |
+| Net edge filter     | `min_edge_pct` (`-100` to `100`, default `-2`, applied to fee-adjusted `net_edge_pct`) and `only_arbitrage` (`true` or `false`, default `false`) |
+| Liquidity floor     | `min_liquidity` minimum Polymarket USD liquidity (`0` to `1,000,000,000,000`, default `0`)                                                       |
+| Row limit           | `limit` from `1` to `100` pairs (default `50`), sorted descending by `net_edge_pct` then `match_confidence`                                      |
+| MCP tool            | `scan_prediction_market_arbitrage` on the [data API MCP server](/mcp-server)                                                                     |
+
+## Matching math, net fees and verification caveats
+
+Understanding how the scanner pairs contracts and prices fees helps separate genuine cross-venue pricing gaps from resolution-rule differences.
+
+- **Structured proposition matching.** Darvas extracts entities, outcome labels, resolution periods, numeric thresholds, and comparison directions across each contract's question and event title, rejecting mismatched tie/draw outcomes and scoring both `similarity` and `match_confidence` alongside `close_time_gap_hours`, `polymarket_outcome`, and `kalshi_outcome`.
+- **Executable asks and net-of-fee edge.** For every matched pair, Darvas checks both cross-venue directions (`polymarket YES + kalshi NO` and `kalshi YES + polymarket NO`) at executable ask prices (`yes_ask` and `1 - yes_bid`), selects the direction with the highest fee-adjusted net edge (`1 - yes_price - no_price - fees`), and reports `combined_cost`, gross `edge_percent`, estimated `fees_usd`, fee-adjusted `net_edge_pct`, `is_arbitrage` (`net_edge_pct > 0`), `days_to_resolution`, and `annualized_net_edge_pct`. Each row also reports `polymarket_probability_0_to_1`, `kalshi_probability_0_to_1`, and `probability_gap_pct`. Pass `only_arbitrage=true` to return only positive net-edge pairs.
+- **Scan summary and liquidity.** Top-level `scan` reports `polymarket_contracts`, `kalshi_contracts`, `matched_pairs`, `arbitrage_pairs`, and `best_net_edge_pct`. `min_liquidity` filters Polymarket's reported USD liquidity, while `kalshi_leg_size_contracts` reports Kalshi's available top-of-book contract size. Always inspect `polymarket_question`, `kalshi_question`, `polymarket_outcome`, and `kalshi_outcome` to confirm identical settlement sources and cutoffs before comparing prices.
+- **Related endpoints.** Inspect full order-book depth at [`/prediction-markets/orderbook`](/prediction-markets/order-book), contract rules at [`/prediction-markets/markets/{id}`](/prediction-markets/market-detail), and market listings at [`/prediction-markets`](/prediction-markets/markets). Check underlying rate or crypto prices with [`/macro/interest-rates`](/macro/interest-rates) and [`/crypto/prices`](/crypto/prices).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/prediction-markets/arbitrage",
+    headers=headers,
+    params={
+        "min_similarity": 0.6,
+        "min_confidence": 0.6,
+        "min_edge_pct": 0.0,
+        "only_arbitrage": "true",
+        "min_liquidity": 5000,
+        "limit": 20,
+    },
+).json()
+
+print("Scan:", resp["scan"])
+for opp in resp["arbitrage_opportunities"]:
+    print(f'{opp["net_edge_pct"]}% net edge (gross {opp["edge_percent"]}%, conf {opp["match_confidence"]}, cost {opp["combined_cost"]})')
+    print("  YES:", opp["buy_yes_venue"], opp["buy_yes_price"], "| NO:", opp["buy_no_venue"], opp["buy_no_price"], "fees:", opp["fees_usd"])
+    print("  Polymarket:", opp["polymarket_question"], "| id:", opp["polymarket_market_id"])
+    print("  Kalshi:", opp["kalshi_question"], "| ticker:", opp["kalshi_ticker"])
+```
+
+```bash
+# Scan matched Polymarket and Kalshi pairs with positive net edge and at least $1,000 Polymarket liquidity
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/prediction-markets/arbitrage?min_similarity=0.65&min_confidence=0.6&only_arbitrage=true&min_liquidity=1000&limit=25"
+```
