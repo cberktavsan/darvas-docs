@@ -1,0 +1,52 @@
+---
+title: "Async SEC Filing Section Extraction Status API"
+sidebarTitle: "Section status"
+description: "Poll asynchronous SEC filing section extraction jobs returned with HTTP 202 when a requested 10-K, 10-Q or 8-K item is being parsed on demand."
+keywords: ["filing items status", "async SEC parsing", "HTTP 202 polling"]
+openapi: "openapi.yaml GET /filings/items/requests/{request_id}"
+hideApiMarker: true
+---
+
+## Overview
+
+A `/filings/items` request for a filing Darvas has not read yet answers `202` with a `request_id`, `result_url`, `poll_tool` and `poll_arguments`. Polling the `result_url` returns HTTP `200` with one of three bodies:
+
+**MCP tool:** `get_filing_items_request` on the [data API MCP server](/mcp-server).
+
+| `status` | Meaning | Credits | What to do |
+| --- | --- | --- | --- |
+| `processing` | Darvas is reading the filing (includes `poll_tool`, `poll_arguments` and `estimated_ready_at`) | 0 | Poll again after `Retry-After` seconds (5s) |
+| none (items returned) | The filing is read | 1 | Read the `/filings/items` response for the original parameters |
+| `failed` | SEC EDGAR did not serve the filing, or 5 minutes passed | 0 | Send the original `/filings/items` request again |
+
+Most filings are read within a few seconds. A request is kept for 30 days, after which its `result_url` answers `404`.
+
+## Examples
+
+```python
+import os
+import time
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+response = requests.get(
+    "https://api.darvas.app/v1/filings/items",
+    headers=headers,
+    params={"ticker": "MSFT", "filing_type": "10-K", "year": 1998},
+)
+body = response.json()
+result_url = body.get("result_url") or response.headers.get("Location")
+while body.get("status") == "processing":
+    time.sleep(int(response.headers.get("Retry-After", 5)))
+    response = requests.get(result_url, headers=headers)
+    body = response.json()
+if body.get("status") == "failed":
+    print(body["message"])
+else:
+    print([item["number"] for item in body["items"]])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/items/requests/6f1c3a52-7d5e-4a2b-9c1d-2e3f4a5b6c7d"
+```

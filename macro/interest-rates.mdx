@@ -1,0 +1,38 @@
+---
+title: "Global Central Bank Interest Rates API (BIS)"
+sidebarTitle: "Interest rates"
+description: "Query historical policy interest rates across 31 global central banks from BIS data, including the Federal Reserve, ECB, BOE, BOJ, PBOC and CBRT."
+keywords: ["policy rates", "Fed funds rate", "central bank rates"]
+openapi: "openapi.yaml GET /macro/interest-rates"
+hideApiMarker: true
+---
+
+## Overview
+
+One row per bank and calendar day, with the rate in effect that day. Pass `bank` using either a canonical symbol from [Central Banks](/macro/central-banks) (`FED`, `ECB`, `CBRT`) or a standard FRED, BIS, ISO country or currency alias (`FEDFUNDS`, `US`, `EU`, `TCMB`). When an alias resolves, top-level `resolved_from` echoes what was sent.
+
+| Coverage | Details |
+| --- | --- |
+| Banks | 31 central banks, from the Federal Reserve and the ECB to the Central Bank of the Republic of Turkey and Bank Indonesia |
+| History | The Federal Reserve since 1954. Other banks start from the beginning of their BIS series |
+| Order & paging | Newest first (`desc`, default `limit` `100`) without `start_date`, oldest first (`asc`, default `limit` `1,000`) with `start_date`. Override with `order` (`asc` or `desc`), `limit` (`1` to `1,000`), and follow `next_page_url` |
+| Fields | `bank`, `name`, `rate`, `date`, `first_published_rate`, `title`, `units`, `frequency`, `seasonal_adjustment` and `source` |
+| Source | BIS central bank policy rates, checked hourly |
+| MCP tool | `list_interest_rates` on the [data API MCP server](/mcp-server) |
+
+For the Federal Reserve the rate is the midpoint of the federal funds target range since 19 December 1985, and the effective federal funds rate before. `first_published_rate` is the first rate Darvas recorded for the day.
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1/macro"
+
+rates = requests.get(f"{base}/interest-rates", headers=headers, params={"bank": "FED", "start_date": "2024-01-01"}).json()
+changes = [r for prev, r in zip(rates["interest_rates"], rates["interest_rates"][1:]) if r["rate"] != prev["rate"]]
+for change in changes:
+    print(change["date"], change["rate"])
+```

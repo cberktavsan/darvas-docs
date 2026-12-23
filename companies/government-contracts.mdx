@@ -1,0 +1,45 @@
+---
+title: "Federal Government Contracts API by Ticker"
+sidebarTitle: "Government contracts"
+description: "List a public company's US federal prime contract awards by ticker, largest first, with agency, amount, outlays, period of performance and industry codes."
+keywords: ["government contracts API", "federal contract awards", "defense contracts by ticker", "public company government revenue"]
+openapi: "openapi.yaml GET /government/contracts"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint lists the US federal prime contract awards (contract types A, B, C and D) of a public company, largest first. Send at least one of `ticker`, `cik` or `recipient`. The company's SEC name without its legal suffix finds federal recipients of the same name, and their unique entity identifiers (UEIs) find the awards, including subsidiaries filed under a parent. `recipient` (up to 120 characters) searches another name instead, such as `RAYTHEON` for RTX.
+
+Each award carries its `award_id`, `generated_internal_id`, awarding agency and sub-agency, `award_amount_usd` (total obligated amount) and `total_outlays_usd`, period of performance (`start_date`, `end_date`), obligation and modification dates, NAICS and PSC codes and award description. `award_url` is reserved and currently `null`. Awards with actions in the last 365 days are returned by default. `start_date` reaches back to `2007-10-01`.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | US federal prime contract awards since fiscal 2008 (`2007-10-01`), cached 6 hours and refreshed nightly |
+| Matching | `recipient_match` names the method (`sec_company_name` or `recipient_parameter`), `search_text` and matched recipients with UEIs and trailing 12-month totals |
+| Pages | `limit` accepts 1 to 1,000 awards (25 by default), up to 100 awards per page with `next_page_url` |
+| MCP tool | `list_government_contracts` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/government/contracts",
+    headers=headers,
+    params={
+        "ticker": "LMT",
+        "limit": 25,
+    },
+).json()
+for award in answer["contracts"]:
+    print(award["awarding_agency"], award["award_amount_usd"], award["start_date"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/government/contracts?ticker=LMT&limit=25"
+```

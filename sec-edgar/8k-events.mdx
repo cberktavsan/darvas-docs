@@ -1,0 +1,42 @@
+---
+title: "SEC Form 8-K Material Events & Disclosures API"
+sidebarTitle: "8-K material events"
+description: "Filter SEC Form 8-K material events by type, ticker or CIK, such as executive changes, acquisitions, bankruptcies and auditor changes, or the last 30 days."
+keywords: ["8-K items", "material events", "executive changes"]
+openapi: "openapi.yaml GET /filings/events"
+hideApiMarker: true
+---
+
+## Overview
+
+An 8-K reports its events as numbered items: 5.02 for a director or officer who leaves or arrives, 2.01 for an acquisition that closes, 1.03 for a bankruptcy, 4.01 for a change of auditor. SEC lists the item numbers of every 8-K since it began numbering them in August 2004, and this endpoint names each filing's events from them. [8-K Event Types](/sec-edgar/8k-event-types) lists the types with their items.
+
+**MCP tool:** `list_filing_events` on the [data API MCP server](/mcp-server).
+
+Without `ticker`, `cik` or a `filing_date` filter, the answer covers the last 30 days of every company, newest first. `type` keeps the filings that report one of the event types named (repeat the parameter or separate values with commas). Each row includes `cik`, `accession_number`, `form_type` (`8-K` or `8-K/A`), `filing_date`, `accepted_at`, `events`, `items`, `filing_url` and the `items_url` on [/filings/items](/sec-edgar/filing-items).
+
+| Coverage | Details |
+| --- | --- |
+| History | Every `8-K` and `8-K/A` with numbered items since August 2004 |
+| Filters | `ticker`, `cik`, `type`, `filing_date` (`_gte`, `_lte`, `_gt`, `_lt`) |
+| Pages | `limit` accepts 1 to 1,000 filings (10 by default), up to 100 per page with `next_page_url` |
+| MCP tool | `list_filing_events` on the [data API MCP server](/mcp-server) |
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/filings/events"
+
+changes = requests.get(url, headers=headers, params={"type": "executive_change,auditor_change", "limit": 50}).json()
+for event in changes["events"]:
+    print(event["filing_date"], event["ticker"], event["events"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/events?type=executive_change,auditor_change&limit=50"
+```

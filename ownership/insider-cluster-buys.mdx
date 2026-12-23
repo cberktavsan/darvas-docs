@@ -1,0 +1,45 @@
+---
+title: "Insider Cluster Buying API: Form 4 Clusters"
+sidebarTitle: "Insider cluster buys"
+description: "Find companies where several insiders bought on the open market within a window, scored by buy and sell dollars and a net insider sentiment score."
+keywords: ["insider cluster buying", "cluster buys API", "insider sentiment score", "Form 4 clusters"]
+openapi: "openapi.yaml GET /insider-trades/clusters"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint finds companies where at least `min_insiders` (2 to 25, default 3) distinct primary reporting owners made non-derivative open-market purchases (`P`) on Form 4 or Form 5 within `window_days` by `filing_date`. Each cluster sums buyer and seller shares and dollars, computes `avg_buy_price_usd`, `buy_sell_dollar_ratio`, and `net_insider_sentiment_score` on `[-100, +100]` (50% dollar imbalance, 30% participant breadth, and up to 20% cluster size plus CEO/CFO conviction bonus), and lists each buyer with `insider_cik`, `insider_name`, `insider_title`, `avg_buy_price_usd`, and `accession_numbers`.
+
+Exclude Rule 10b5-1 scheduled trades with `exclude_10b5_1=true`, set `min_cluster_value_usd`, narrow by `ticker`, `cik`, or `sector`, and rank by `total_buy_value_usd` (default), `distinct_buyers`, `sentiment_score`, or `latest_filing_date`.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | Open-market non-derivative purchases (`P`) paired with sales (`S`) on Forms 4 and 5 |
+| Window | `window_days` from 1 to 180 ending on `as_of` (default 30 days ending today UTC) |
+| Results | `limit` from 1 to 100 clusters (default 25) |
+| MCP tool | `list_insider_clusters` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/insider-trades/clusters",
+    headers=headers,
+    params={
+        "window_days": 30,
+        "min_insiders": 3,
+    },
+).json()
+for cluster in answer["clusters"]:
+    print(cluster["ticker"], cluster["distinct_buyers"], cluster["total_buy_value_usd"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/insider-trades/clusters?window_days=30&min_insiders=3"
+```

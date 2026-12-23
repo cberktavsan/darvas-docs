@@ -1,0 +1,38 @@
+---
+title: "SEC Form 8-K Item Event Codes Reference API"
+sidebarTitle: "8-K event codes"
+description: "List the event types the 8-K Material Events API takes as type, each with the SEC Form 8-K item number that reports it and the item's title in SEC's words."
+noindex: true
+keywords: ["8-K event types", "8-K item mapping", "material event codes"]
+openapi: "openapi.yaml GET /filings/events/types"
+hideApiMarker: true
+---
+
+## Overview
+
+Returns the 27 event types accepted as `type` on [8-K material events](/sec-edgar/8k-events), mapped to SEC Form 8-K items `1.01` through `9.01` with each item's official description.
+
+| Coverage | Details |
+| --- | --- |
+| Answer | `event_types` array of `{ type, item, description }` objects in item order |
+| Parameters | None |
+| MCP tool | `list_filing_event_types` on the [data API MCP server](/mcp-server) |
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+event_types = requests.get(
+    "https://api.darvas.app/v1/filings/events/types", headers=headers
+).json()["event_types"]
+for entry in event_types[:5]:
+    print(entry["item"], entry["type"], entry["description"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/filings/events/types"
+```

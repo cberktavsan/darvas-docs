@@ -1,0 +1,48 @@
+---
+title: "Order Book Imbalance & Slippage History API"
+sidebarTitle: "Book imbalance history"
+description: "Get per-bar bid and ask depth around the mid, order book imbalance and market order slippage from books recorded every second on OKX, Binance and Bybit."
+keywords: ["order book imbalance API", "historical order book depth", "slippage API", "market depth history crypto"]
+openapi: "openapi.yaml GET /crypto/order-book/imbalance-history"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint returns, per bar, the resting bid and ask depth within each range of the book's mid, its imbalance from -1 to 1, and the slippage a market order of each dollar size would have paid. It reads the books Darvas records every second on OKX, Binance and Bybit spot and perpetual markets, oldest bar first.
+
+A range is `complete` only where the stored book reached it on both sides. `summary` gives each range's mean and newest imbalance over the complete bars, and top-level `band_tier` reports the stored rollup tier used (`1m` retained 30 days for `1m` and `5m` bars, `15m` for `15m` and `30m`, and `1h` for `1H` and longer).
+
+| Coverage | Details |
+| --- | --- |
+| Venues | `okx` (default), `binance` and `bybit`, spot and perpetual swaps |
+| Bars & window | `interval` accepts `1m`, `5m`, `15m`, `30m`, `1H` (default), `2H`, `4H`, `1D`, or `1W`. Bound the span with `start_time` and `end_time` (ISO 8601, `YYYY-MM-DD`, or Unix ms) up to `1,000` bars (`168` bars by default) |
+| Ranges | `ranges_pct` accepts up to 6 comma-separated values from `0.05` to `10` (`0.5,1,2,5` by default) |
+| Order sizes | `order_sizes_usd` accepts up to 4 comma-separated sizes in US dollars from `100` to `1,000,000,000` (`100000,1000000` by default) |
+| MCP tool | `get_crypto_order_book_imbalance_history` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/order-book/imbalance-history",
+    headers=headers,
+    params={
+        "ticker": "BTC-USDT-SWAP",
+        "exchange": "okx",
+        "interval": "1H",
+    },
+).json()
+for bar in answer["bars"][-3:]:
+    depth = bar["depth"][1]
+    print(bar["time"], depth["range_pct"], depth["imbalance_decimal"], bar["slippage"][0]["buy_slippage_bps"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/order-book/imbalance-history?ticker=BTC-USDT-SWAP&exchange=okx&interval=1H"
+```

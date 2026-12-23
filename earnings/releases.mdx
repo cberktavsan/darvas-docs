@@ -1,0 +1,60 @@
+---
+title: "Corporate Earnings Releases API: EPS & Revenue"
+sidebarTitle: "Earnings releases"
+description: "Query revenue, EPS, margins and cash flow per period from 8-K earnings releases and the 10-Q or 10-K that follows, with period changes, by ticker or CIK."
+keywords: ["earnings data", "EPS", "earnings release", "8-K Item 2.02"]
+openapi: "openapi.yaml GET /earnings"
+hideApiMarker: true
+---
+
+## Overview
+
+Each entry is one filing that reports a period: the 8-K earnings release first, as soon as SEC accepts it, then the 10-Q or 10-K. Entries come newest period first and, within a period, earliest filing first. `quarterly` holds the quarter's figures and `annual` the year's, when the filing reports the year.
+
+| Coverage | Details |
+| --- | --- |
+| Statement entries | Every company with XBRL statements (`10-Q`, `10-K`, `20-F`, `40-F`, `10-Q/A`, `10-K/A`), since 2009 |
+| 8-K entries | About half of earnings releases since January 2023 (details below) |
+| Updated | Within about a minute of SEC acceptance |
+| Page size | Up to 10 filings per page. With `ticker` or `cik`, `limit` counts periods across pages (1 by default, up to 100) and returns `has_more`, `next_cursor` and `next_page_url` |
+| MCP tool | `list_earnings` on the [data API MCP server](/mcp-server) |
+
+Line-item changes are decimals (`0.15` means +15%): `revenue_chg` compares against the prior quarter in `quarterly` and the prior year in `annual`, while `revenue_yoy_chg` compares against the same quarter a year earlier. Margins are decimals of revenue, and their changes come in basis points (`gross_margin_chg_bps`) and on a 0 to 100 percent scale relative to the earlier margin (`_chg_pct`, `_yoy_chg_pct`, where `15.0` means +15%). The response includes `units` and `methodology` alongside `earnings`. A change that cannot be computed is absent.
+
+`signals` notes year-over-year moves: revenue up or down 10% (strong at 20%), net income and EPS 15% (30%), and margins that move 100 bps. Growth against a loss raises none.
+
+`filing_window` is the market session SEC accepted the filing in, in Eastern Time: `PRE_MARKET` weekdays 04:00 to 09:30, `DURING_MARKET` 09:30 to 16:00, `AFTER_HOURS` the rest of a weekday, `WEEKEND` Saturday and Sunday.
+
+## How release figures are read
+
+Darvas reads the statements of the press release furnished with each 8-K under Item 2.02: the income statement, balance sheet and cash flow statement, mapped to the fields by their labels. A release prints the same period a year before beside the new one, and the company's 10-Q or 10-K has given that year in XBRL. Darvas keeps a release only when that column agrees with the XBRL, and the same check gives the scale of a table that states none. A release whose year before the company has not filed keeps its figures when the totals it prints agree. A cash flow statement counts only for the period its columns cover, so a quarter's release with a year-to-date cash flow statement has no quarterly cash flow.
+
+Releases that give their figures only in prose, without statements, have no 8-K entry, and their 10-Q or 10-K entry follows. Read against the 10-Qs that followed 160 releases of July and August 2026, the releases Darvas kept agreed on revenue 70 of 70 times, on EPS 27 of 27 and on net income 66 of 75: a release may print a net income other than the parent's.
+
+## Feed
+
+Without `ticker` or `cik`, the answer is the newest quarterly earnings filings from the last 120 days of active US exchange issuers (`Nasdaq`, `NYSE`, `CBOE`, `TXSE`) that report revenue or EPS, newest filing first. Each company's period appears once, with its 10-Q, 10-K, 20-F or 40-F once filed and its release until then. `limit` is 10 by default and at most 100, with no pagination. See [Earnings tickers](/earnings/tickers) for supported symbols.
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+url = "https://api.darvas.app/v1/earnings"
+
+body = requests.get(url, headers=headers, params={"ticker": "AAPL", "limit": 4}).json()
+for entry in body["earnings"]:
+    quarter = entry.get("quarterly", {})
+    print(entry["report_period"], entry["source_type"], quarter.get("revenue"), quarter.get("revenue_yoy_chg"))
+
+feed = requests.get(url, headers=headers, params={"limit": 20}).json()
+for entry in feed["earnings"]:
+    print(entry["filing_datetime"], entry["ticker"], entry["fiscal_period"], entry["filing_window"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/earnings?ticker=AAPL&limit=4"
+```

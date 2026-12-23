@@ -1,0 +1,30 @@
+---
+title: "Segment Cash Flow & CapEx Breakdown API"
+sidebarTitle: "Segment cash flow"
+description: "Track capital expenditure by business segment, as each 10-K or 10-Q reports it in SEC XBRL, to follow where a company invests from one period to the next."
+keywords: ["segment capex", "segment cash flow", "capital expenditure segments", "XBRL segments"]
+noindex: true
+openapi: "openapi.yaml GET /financials/cash-flow-statements/segments"
+hideApiMarker: true
+---
+
+## Overview
+
+A segment value is a single-dimension XBRL fact reported on the product or service axis (`product`), the geographical axis (`geography`) or the business segment axis (`segment`) alone, for its own period. Cash flow segments cover `capital_expenditure`. Each item returns `member` (the XBRL member QName, or null), `label` and `value`. Parent subtotals and child lines can appear on the same axis, so inspect `member` before summing. A line the filing does not break down is null. Required `period` accepts `annual` for 10-K, 20-F and 40-F filings or `quarterly` for 10-Q filings (10 periods per page, `limit` default 10 up to 400), with top-level `methodology`, `has_more`, `next_cursor` and `next_page_url`.
+
+**MCP tool:** `list_cash_flow_statement_segments` on the [data API MCP server](/mcp-server).
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.get(
+    "https://api.darvas.app/v1/financials/cash-flow-statements/segments",
+    headers=headers,
+    params={"ticker": "AAPL", "period": "annual", "limit": 4},
+).json()
+for period in body["cash_flow_statement_segments"]:
+    capex = period["capital_expenditure"] or {"product": [], "geography": [], "segment": []}
+    print(period["fiscal_period"], [(item["label"], item["value"]) for item in capex["segment"]])
+```

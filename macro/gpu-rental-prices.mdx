@@ -1,0 +1,38 @@
+---
+title: "Cloud GPU Rental Prices API: H100, H200, GB200"
+sidebarTitle: "GPU rental prices"
+description: "Track daily cross-provider cloud GPU rental price benchmarks across 19 models including H100, H200, B200, GB200, A100, MI300X and RTX 5090 GPUs."
+keywords: ["H100 price", "B200 price", "GPU cloud pricing", "GPU rental benchmark"]
+openapi: "openapi.yaml GET /macro/gpu-prices"
+hideApiMarker: true
+---
+
+## Overview
+
+One row per day of a GPU model, newest first. Pass `series` (or `series_id`): a canonical model ID, or a SKU or marketing name containing one such as `NVIDIA H100`, `H100-SXM`, `GB200 NVL72`, `NVIDIA B200`, `RTX 4090` or `AMD MI300X`, and `resolved_from` echoes what you sent. All tracked models are listed by [GPU Price Series](/macro/gpu-prices-series).
+
+Darvas reads public cloud GPU rental offers every hour across multiple cloud providers. Multi-GPU instance prices are normalized to USD per GPU hour. Each day's `value` is the cross-provider median of each provider's own median from its newest hourly reading that day, so a provider listing many sizes counts once. `stability_band` is the population standard deviation across provider medians (`null` when only one provider reports), `min`, `p25`, `p75` and `max` capture the offer spread, and `provider_count`, `offer_count` and `region_count` report coverage. On-demand and `spot` offers are kept strictly separate, and spot rows only include interruptible offers priced below their matched on-demand offer. `change_1d`, `change_1d_pct`, `change_7d_pct` and `change_30d_pct` compare `value` with 1, 7 and 30 days earlier.
+
+These benchmarks reflect public cloud list and spot offers. Reserved commitments and private negotiated contracts can cost less.
+
+| Coverage | Details |
+| --- | --- |
+| Models | 19 tracked GPU models: `h100`, `h200`, `b200`, `b300`, `gb200`, `gb300`, `gh200`, `a100`, `mi300x`, `l40s`, `l4`, `rtx5090`, `rtx4090`, `rtxpro6000`, `rtx6000ada`, `rtxa6000`, `rtx6000`, `rtx4000ada` and `v100` |
+| Series names | `h100`, `NVIDIA H100`, `H100-SXM` and `h100_80gb` all resolve to `h100` |
+| Window & paging | Defaults to the last 90 days without dates. Up to 10 days per page with `next_page_url` |
+| Discovery | Supported model IDs live at [GPU Price Series](/macro/gpu-prices-series) |
+| MCP tool | `list_gpu_prices` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+base = "https://api.darvas.app/v1/macro"
+
+h100 = requests.get(f"{base}/gpu-prices", headers=headers, params={"series": "h100"}).json()
+for day in h100["gpu_prices"]:
+    print(day["date"], day["value"], day["change_7d_pct"])
+```

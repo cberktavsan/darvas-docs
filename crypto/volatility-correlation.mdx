@@ -1,0 +1,48 @@
+---
+title: "Crypto Volatility Cone & Correlation API"
+sidebarTitle: "Volatility & correlation"
+description: "Get a crypto instrument's realized volatility cone over 7, 30 and 90 days, its correlation and beta to SPY, QQQ, gold and coins, and returns by hour."
+keywords: ["crypto realized volatility API", "volatility cone", "bitcoin correlation SPY", "crypto seasonality", "crypto beta"]
+openapi: "openapi.yaml GET /crypto/analytics"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint analyses one crypto instrument, defaulting to `spot:BTCUSDT` on `exchange=binance` when no `ticker` is supplied. `realized_volatility` reports 7, 30, and 90-day realized volatility (`annualization: "sqrt(365)"`) and where each reading sits in its trailing one-year cone. `correlation` computes daily-return correlation and beta against US stocks, ETFs, and crypto benchmarks (`SPY`, `QQQ`, `GLD`, and `BTC` by default, where `BTC` marks `status: "same_asset"` for a BTC query). `seasonality` summarizes average returns by UTC hour, by weekday (using up to 365 daily bars), and by trading session (Asia, Europe, US, late US) over `seasonality_days`.
+
+A stock's session close is paired with the coin's UTC daily close of the same date.
+
+| Coverage | Details |
+| --- | --- |
+| Instruments | Every crypto instrument the candle endpoints serve, on `darvas` or any stored exchange (default `exchange=binance`, `ticker=spot:BTCUSDT`) |
+| Benchmarks | Up to 8: US stock and fund tickers, or BTC, ETH, SOL, BNB and XRP (default `SPY,QQQ,GLD,BTC`) |
+| Windows | `correlation_days` from `20` to `365` and `seasonality_days` from `7` to `365`, defaulting to `90` each |
+| MCP tool | `get_crypto_analytics` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/crypto/analytics",
+    headers=headers,
+    params={
+        "ticker": "spot:ETHUSDT",
+        "exchange": "binance",
+        "benchmarks": "SPY,GLD,BTC",
+    },
+).json()
+for window in answer["realized_volatility"]["windows"]:
+    print(window["window_days"], window["realized_vol_pct"])
+for benchmark in answer["correlation"]["benchmarks"]:
+    print(benchmark["benchmark"], benchmark["correlation"], benchmark["beta"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/crypto/analytics?ticker=spot:ETHUSDT&exchange=binance&benchmarks=SPY,GLD,BTC"
+```

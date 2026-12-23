@@ -1,0 +1,52 @@
+---
+title: "On-Chain DEX Tokens, Liquidity & Volume API"
+sidebarTitle: "DEX tokens"
+description: "Query on-chain DEX token prices, liquidity depth, 24h swap volumes and pair statistics across decentralized exchanges for DeFi screening and routing."
+keywords: ["DEX tokens API", "on-chain DEX liquidity API", "Solana DEX pairs API", "Base token price API", "trending DEX tokens", "AMM pair volume", "MCP DeFi data"]
+openapi: "openapi.yaml GET /defi/dex-tokens"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint serves live decentralized exchange liquidity across Solana, Ethereum, Base, Arbitrum, BSC, and other chains in two modes: pass `query` to search active DEX pairs by ticker, pair name, or token contract address (`mode: "search"`), or omit `query` to list the top liquid pairs for trending on-chain tokens (`mode: "trending"`). Both modes return the same unified pair schema in `dex_tokens` alongside top-level `mode` and `total_matched`.
+
+| Coverage | Details |
+| --- | --- |
+| Modes | `search` when `query` is provided (trimmed to 60 characters), or `trending` when `query` is omitted (reading the live trending pool list, where `base_name` is `null`) |
+| Filters | Optional `chain` slug matched via chain aliases (such as `solana`, `ethereum`, `base`, `arbitrum`, or `bsc`) and `min_liquidity` (minimum USD liquidity floor, default `0`) |
+| Ordering and limit | Optional `sort` (`liquidity_usd`, `volume_24h_usd`, or `price_change_24h_pct`, defaulting to `liquidity_usd` in search mode and trending rank in trending mode), with `limit` from `1` to `100` rows (default `30`) |
+| Freshness | Cached for 30 seconds per `(query, chain)` combination |
+| MCP tool | `list_dex_tokens` on the [data API MCP server](/mcp-server) |
+
+## Unified DEX pair schema
+
+Both `search` and `trending` responses return `mode`, `total_matched`, and `dex_tokens`, where every row follows the same live DEX pool structure:
+
+- **Pair and token identity.** `chain`, `dex` (such as `raydium` or `uniswap`), `pair_address`, `base_symbol`, `base_name`, `base_address`, `quote_symbol`, `quote_address`, and `pair_created_at` (ISO 8601 UTC timestamp or `null`).
+- **Pricing, liquidity and valuation.** `price_usd`, `price_native`, `liquidity_usd`, `fdv_usd`, and `market_cap_usd` (`null` when unavailable).
+- **Multi-window volume and flow.** `volume_1h_usd`, `volume_6h_usd`, `volume_24h_usd`, `price_change_1h_pct`, `price_change_6h_pct`, `price_change_24h_pct`, plus trade counts `buys_1h`, `sells_1h`, `buys_24h`, and `sells_24h`.
+- **Related endpoints.** For protocol-level TVL rankings, see [`/defi/protocols`](/defi/protocols-tvl). For AMM pool yields, see [`/defi/yields`](/defi/yields). For centralized and Hyperliquid candles, see [`/crypto/prices`](/crypto/prices). For Coinbase stock tokens on Base, see [`/tokenized-stocks/prices/snapshot`](/tokenized-stocks/snapshot).
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+resp = requests.get(
+    "https://api.darvas.app/v1/defi/dex-tokens",
+    headers=headers,
+    params={"query": "SOL", "chain": "solana", "limit": 10},
+).json()
+
+for pair in resp["dex_tokens"]:
+    print(pair["dex"], f'{pair["base_symbol"]}/{pair["quote_symbol"]}', "price:", pair["price_usd"], "liq USD:", pair["liquidity_usd"], "24h vol:", pair["volume_24h_usd"])
+```
+
+```bash
+# List top 15 trending on-chain tokens on Base (no query parameter)
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/defi/dex-tokens?chain=base&limit=15"
+```

@@ -1,0 +1,106 @@
+---
+title: "API Keys, Credits, Rate Limits & Error Codes"
+sidebarTitle: "Authentication & pricing"
+description: "Authenticate with X-API-KEY or Bearer token, compare Darvas Free and Pro with standalone pay-per-use Data API credit packs, rate limits, and error codes."
+keywords: ["API key", "rate limit", "credits", "call credits", "concurrency limit", "429", "Retry-After", "error codes"]
+---
+
+## API keys
+
+Send the key in the `X-API-KEY` header, or as a Bearer token:
+
+```bash
+curl "https://api.darvas.app/v1/filings?ticker=AAPL" -H "X-API-KEY: dvk_..."
+curl "https://api.darvas.app/v1/filings?ticker=AAPL" -H "Authorization: Bearer dvk_..."
+```
+
+The earlier base URL, `https://darvas.app/api/data/v1`, still answers every request with the same key, and its `next_page_url` links stay on that host.
+
+Create keys in Darvas under **Settings → Data API**. Any account (Darvas Free or Darvas Pro) with a positive credit balance can hold up to `10` live API keys. Each key's secret is shown once, when it is made. Rename or revoke a key on the same page, and a revoked key stops working at once.
+
+Keep keys on servers. A key in browser code or a public repository can be read by anyone: revoke it and create a new one. A key Darvas issued to you by email keeps the limits agreed with it, and [support@darvas.app](mailto:support@darvas.app) revokes it.
+
+## OAuth for MCP clients
+
+The Darvas API MCP server at `https://api.darvas.app/mcp` also accepts an OAuth 2.1 access token with the `data:read` scope, so an MCP client such as Claude.ai or ChatGPT can sign in without a key. A call with the token uses your account's plan, credits and rate limit, as a call with one of its keys does. The REST API at `https://api.darvas.app/v1` takes API keys only. [Sign in with OAuth](/mcp-server#sign-in-with-oauth) gives the metadata URL, the token rules and the client setup.
+
+## Plans and credits
+
+Darvas splits pricing into two clear categories: **two platform plans** (Darvas Free and Darvas Pro) for charts, workspaces, alerts, webhooks, and personal Account MCP, plus **standalone pay-per-use Data API & MCP credit packs** that work on any Free or Pro account with no subscription required. Every key you create shares your account's credit balance and rate limits.
+
+Data API & MCP billing is strictly call-based: **1 credit = 1 successful call** (up to `1,000` rows per page, with no endpoint multipliers). Empty responses, `4xx` refusals, `5xx` errors, FINRA [`/short-volume`](/stocks/short-volume), MCP metadata (`tools/list`, `search`, `whoami`, `search_data_tools`, resources, prompts), and personal Account MCP at `https://darvas.app/mcp` ([Terminal MCP](/terminal-mcp), included with Darvas Pro via OAuth sign-in instead of an API key) cost **0 credits**.
+
+### Platform plans
+
+| Plan | Price (excl. tax) | Charts / Layouts | Alerts / Briefings | Webhooks | Personal Account MCP (`0` credits) |
+| --- | --- | --- | --- | --- | --- |
+| Darvas Free | `$0` | `2` charts/tab, `0` saved layouts | `5` active (`30d`), `1` Pine, `1` briefing | `0` | Not included |
+| Darvas Pro | `$30/mo` or `$300/yr` | `8` charts/tab, unlimited saved layouts | `200` active (no expiry), `50` Pine, `50` Footprint, `20` briefings | `15` (`100,000` deliveries/mo) | Included (`30` req/min) |
+
+### Standalone Data API & MCP credit packs
+
+No subscription is required. Buy a non-expiring credit pack on any Darvas Free or Darvas Pro account:
+
+| Credit pack | Price (excl. tax) | Credits | Rate limit | Concurrent | Live keys | Expiry |
+| --- | --- | --- | --- | --- | --- | --- |
+| Starter Pack | `$10` | `100,000` | `1,200` req/min | `10` | Up to `10` | Never expires |
+| Growth Pack | `$50` | `500,000` | `1,200` req/min | `10` | Up to `10` | Never expires |
+| Scale Pack | `$100` | `1,000,000` | `1,200` req/min | `10` | Up to `10` | Never expires |
+
+### Data use rights
+
+| Category | Data use | Support |
+| --- | --- | --- |
+| Darvas Free | Personal research | Standard |
+| Darvas Pro | Personal and internal analysis (includes CSV/JSON screener and journal exports) | Standard |
+| Data API & MCP credit packs | Internal commercial use, plus external distribution of US public-domain datasets (SEC, Fed, BLS, BEA, CFTC) and explicitly licensed partner datasets | Standard |
+
+Third-party and exchange datasets without an explicit redistribution license stay internal-use only and may not be resold or redistributed.
+
+**Billing and taxes.** Annual Darvas Pro billing includes two months free (`$300/yr`). Subscribe to Darvas Pro, buy non-expiring credit packs, or manage subscriptions and invoices through self-serve Stripe Checkout and the Stripe Customer Portal (billed by Darvas Technologies Ltd). Prices exclude applicable taxes, and any applicable VAT or sales tax is calculated at checkout. Apify Store Actors use their own pay-per-event pricing.
+
+## Rate limits, concurrency and headers
+
+Every answer carries `Cache-Control: private, no-store` and the account's per-minute limit in `X-RateLimit-Limit` (`1,200` on any credit-backed account, defaulting to `60` on unauthenticated `401` answers). The per-minute limit and concurrent request limit cover all keys of an account, and each Data MCP message counts as one request.
+
+- Exceeding your per-minute rate limit (`1,200` req/min) answers HTTP `429` with `RATE_LIMITED` and `Retry-After` (seconds to wait).
+- Exceeding your in-flight concurrency limit (`10` concurrent requests) answers HTTP `429` with `CONCURRENCY_LIMIT` and `Retry-After: 1`.
+- Temporary platform-wide concurrency pressure answers HTTP `503` with `BUSY` and `Retry-After: 1`.
+
+Answers to API keys also carry quota headers:
+
+| Header | Meaning |
+| --- | --- |
+| `X-Quota-Unit` | Always `credits`. |
+| `X-Credits-Used` | The credits this answer cost: `1` for a successful non-empty call, `0` for an empty answer, an error, or FINRA `/short-volume`. |
+| `X-Quota-Limit` | Your non-expiring credit pack balance when the request came in. |
+| `X-Quota-Remaining` | The credits left after this answer. |
+| `X-Quota-Reset` | Unix timestamp retained for header compatibility (credit packs never expire). |
+
+Once your credit pack balance reaches `0`, further billable calls answer HTTP `429` with `QUOTA_EXCEEDED` until you add another credit pack.
+
+## Errors
+
+Errors are JSON with a stable `error` code and an English `message`.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | A parameter is missing or malformed. The message names it. |
+| 400 | `AMBIGUOUS_TICKER` | A crypto ticker matches more than one contract, such as multiple dated futures. Pass the full instrument ID or an `exchange` filter. |
+| 400 | `FILING_COMPANY_MISMATCH` | The accession number belongs to another company. The message names the `ticker` or `cik` to retry with. |
+| 400 | `FILING_TYPE_MISMATCH` | The accession number is a different form from `filing_type`. The message names the form to retry with. |
+| 400 | `LIMIT_REACHED` | Every webhook destination or API key the plan allows is active. Delete or revoke one first. |
+| 401 | `UNAUTHORIZED` | The key is missing, unknown or revoked. |
+| 403 | `PLAN_REQUIRED` | The account has a `0` Data API credit balance. Buy a pay-per-use credit pack (`$10/100K`, `$50/500K`, or `$100/1M`) to unlock Data API and Data MCP access. |
+| 404 | `NOT_FOUND` | No company has this ticker or CIK, or the filing or record does not exist. The message says which. |
+| 404 | `ITEMS_NOT_FOUND` | A requested item is not in the filing. The message lists the items the filing has. |
+| 429 | `RATE_LIMITED` | Too many requests this minute (`1,200` req/min). Retry after `Retry-After`. |
+| 429 | `CONCURRENCY_LIMIT` | Too many in-flight requests (`10` concurrent cap). Retry after `Retry-After` (`1` second). |
+| 429 | `QUOTA_EXCEEDED` | Your pay-per-use credit balance is used up. Add another credit pack to continue. |
+| 500 | `INTERNAL_ERROR` | Darvas failed. The error is reported to the team. |
+| 503 | `BUSY` | Temporary upstream concurrency saturation. Retry after `Retry-After` (`1` second). |
+| 503 | `UNAVAILABLE` | The data store is down. Retry later. |
+
+```json
+{ "error": "NOT_FOUND", "message": "No company has this ticker or CIK" }
+```

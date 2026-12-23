@@ -1,0 +1,43 @@
+---
+title: "Fundamental Stock Screener API with Filters"
+sidebarTitle: "Stock screener"
+description: "Screen stocks over POST on the statement fields and ratios of their newest trailing twelve months, sorted and filtered, today or as known on a past day."
+keywords: ["stock screener", "fundamental screener", "point in time"]
+openapi: "openapi.yaml POST /financials/search/screener"
+hideApiMarker: true
+---
+
+## Overview
+
+A screen reads each company's newest trailing twelve months in `currency` and keeps those that match every filter. Companies whose newest period ends more than 180 days before the screen date are left out.
+
+**MCP tool:** `screen_companies` on the [data API MCP server](/mcp-server).
+
+- Fields: every statement field, single-period ratios (margins, returns, liquidity, leverage, per share), valuation multiples at the latest share price (`market_cap`, `enterprise_value`, `price_to_earnings_ratio`, `price_to_book_ratio`, `price_to_sales_ratio`, `enterprise_value_to_ebitda_ratio`, `enterprise_value_to_revenue_ratio`, `free_cash_flow_yield`), year-over-year growth rates (`revenue_growth`, `earnings_growth`, `book_value_growth`, `earnings_per_share_growth` or alias `eps_growth`, `free_cash_flow_growth`, `operating_income_growth`, `ebitda_growth`), and `sector`, `industry` and `ticker`. Send 1 to 20 `filters` (`currency` defaults to `USD`, `limit` accepts `1` to `1000`, default `10`). [Screener fields](/financials/screener-filters) lists every field.
+- Operators: `gt`, `lt`, `gte`, `lte` and `eq` on numbers, and `eq` and `in` on text (case-insensitive). `in` takes a list of up to 500 values. For valuation multiples (`price_to_earnings_ratio`, `enterprise_value_to_ebitda_ratio`, `price_to_book_ratio`, `price_to_sales_ratio`, `enterprise_value_to_revenue_ratio`), positive `lt` and `lte` bounds exclude non-positive values (`<= 0`) automatically.
+- `order_by` sorts on a numeric field (`direction`: `desc` default or `asc`) before `limit` applies. Without `order_by`, results come sorted by ticker. Companies without a value come last.
+- `as_of` screens what was public on that day (from `2010-01-01` through today), valuing each company at the last close at most ten days before `as_of` and adding `filing_date` per row plus top-level `as_of` and `coverage_start`.
+
+`sector` is the SEC office that reviews the company's filings and `industry` its SIC industry, as [company facts](/companies/profile) gives them. They are not GICS classes, which are licensed.
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.post(
+    "https://api.darvas.app/v1/financials/search/screener",
+    headers=headers,
+    json={
+        "filters": [
+            {"field": "gross_margin", "operator": "gte", "value": 0.5},
+            {"field": "revenue", "operator": "gt", "value": 10_000_000_000},
+            {"field": "debt_to_equity", "operator": "lt", "value": 1},
+        ],
+        "order_by": {"field": "revenue", "direction": "desc"},
+        "limit": 25,
+    },
+).json()
+for company in body["results"]:
+    print(company["ticker"], company["revenue"], company["gross_margin"])
+```

@@ -1,0 +1,48 @@
+---
+title: "SEC EDGAR Full-Text Filing Search API"
+sidebarTitle: "Full-text search"
+description: "Search 10-K, 10-Q and 8-K items and 8-K press releases with a question, and get the best passages with citations and links into each SEC EDGAR filing."
+keywords: ["full-text search", "EDGAR search", "filing search"]
+openapi: "openapi.yaml POST /search"
+hideApiMarker: true
+---
+
+## Overview
+
+Send a question in JSON and get the matching filings back, best first, each with up to 10 verbatim excerpts (up to 900 characters each) and a citation: accession number, filing date, item or exhibit, and a link that opens the document with the passage highlighted.
+
+**MCP tool:** `search_documents` on the [data API MCP server](/mcp-server).
+
+The search reads the items of `10-K`, `10-Q` and `8-K` filings and the exhibits of `8-K` filings. It matches up to 8 unique keywords of three or more characters (not semantic embeddings): filings that name more of those terms, more often, rank first, while common stopwords such as `what` or `the` are left out. Filter by up to 20 `ticker` values or 20 `cik` values in `filters.identifiers` (an unknown ticker returns `400`) to search filings back to 1993. Without a company filter, the last two years (730 days) are searched. `filters.date` accepts inclusive `after` and `before` (`YYYY-MM-DD`), `filters.document_types` narrows to `10-K`, `10-Q` or `8-K`, and `limit` returns 1 to 10 filings (5 by default).
+
+Darvas reads every new `10-K`, `10-Q` and `8-K` as it is filed, and older ones on request. When a company named in `filters.identifiers` has no matching read filings yet, Darvas queues its newest unread `10-K` and `10-Q` filings (up to 2 of each) for background reading and returns a `warnings` entry with `type: "filings_being_read"`. Repeat the search a minute later to include them.
+
+## Examples
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+body = requests.post(
+    "https://api.darvas.app/v1/search",
+    headers=headers,
+    json={
+        "query": "What supply chain risks does Apple face?",
+        "filters": {"identifiers": {"ticker": ["AAPL"]}, "document_types": ["10-K"]},
+        "limit": 3,
+    },
+).json()
+for result in body["results"]:
+    print(result["title"])
+    for excerpt in result["excerpts"]:
+        print("  ", excerpt["citation"]["section"], "|", excerpt["text"][:160])
+print(body.get("warnings"))
+```
+
+```bash
+curl -X POST "https://api.darvas.app/v1/search" \
+  -H "X-API-KEY: $DARVAS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"What supply chain risks does Apple face?","filters":{"identifiers":{"ticker":["AAPL"]},"document_types":["10-K"]},"limit":3}'
+```

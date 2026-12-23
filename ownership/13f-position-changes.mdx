@@ -1,0 +1,47 @@
+---
+title: "13F Holdings Changes API: New, Added, Sold"
+sidebarTitle: "13F position changes"
+description: "Compare 13F manager holdings quarter over quarter for new positions, adds, cuts, and exits with share changes, dollar changes, and ownership percent."
+keywords: ["13F changes API", "institutional buying selling", "hedge fund position changes", "13F quarter over quarter"]
+openapi: "openapi.yaml GET /institutional-ownership/changes"
+hideApiMarker: true
+---
+
+## Overview
+
+This endpoint compares each institution's in-force 13F holdings in `report_period` with `prior_report_period` and classifies every position as `new_position`, `added`, `reduced`, `sold_out`, or `unchanged`. `prior_shares` is split-adjusted to `report_period` shares, and each row includes share deltas, dollar deltas, percent changes, and `pct_of_shares_outstanding` (null for Put/Call options, depositary receipts, funds, and multi-class issuers).
+
+Filter by `ticker`, `filer_cik`, `investor` (CIK or case-insensitive name substring), or `cik` (treated as `filer_cik` when `ticker` is omitted), plus comma-separated `action`, `put_call`, `min_value_usd`, `sort_by`, and `sort_order`. Without `report_period`, single-filer queries compare that manager's two newest base reports, while ticker and market-wide queries use the latest quarter with at least 95% of the prior quarter's filer count. Confidential placeholder filings and unfiled late quarters are excluded so late filers do not appear as `sold_out`.
+
+| Coverage | Details |
+| --- | --- |
+| Coverage | In-force Form 13F reports and genuine `NEW HOLDINGS` amendments |
+| Actions | `new_position`, `added`, `reduced`, `sold_out`, `unchanged` |
+| Instruments | `all` (default), `equity`, `call`, or `put` |
+| Sorting | `abs_value_change_usd` (default), `value_change_usd`, `current_value_usd`, `shares_change`, or `shares_change_pct` |
+| Pages | `limit` from 1 to 100 (default 25), paginated with `cursor` from `next_page_url` |
+| MCP tool | `list_institutional_changes` on the [data API MCP server](/mcp-server) |
+
+## Example
+
+```python
+import os
+import requests
+
+headers = {"X-API-KEY": os.environ["DARVAS_API_KEY"]}
+answer = requests.get(
+    "https://api.darvas.app/v1/institutional-ownership/changes",
+    headers=headers,
+    params={
+        "ticker": "NVDA",
+        "action": "new_position,sold_out",
+    },
+).json()
+for change in answer["changes"]:
+    print(change["filer_name"], change["action"], change["current_shares"])
+```
+
+```bash
+curl -H "X-API-KEY: $DARVAS_API_KEY" \
+  "https://api.darvas.app/v1/institutional-ownership/changes?ticker=NVDA&action=new_position,sold_out"
+```
